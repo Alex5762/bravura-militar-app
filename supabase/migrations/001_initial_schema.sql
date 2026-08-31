@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.users (
     phone TEXT,
     avatar_url TEXT,
     role TEXT DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+    stripe_customer_id TEXT UNIQUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -18,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.plans (
     name TEXT NOT NULL,
     slug TEXT UNIQUE NOT NULL,
     price_cents INT NOT NULL,
-    hotmart_product_id TEXT,
+    stripe_price_id TEXT UNIQUE,
     description TEXT,
     is_active BOOLEAN DEFAULT true NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -53,7 +54,7 @@ CREATE TABLE IF NOT EXISTS public.subscriptions (
     user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     plan_id UUID NOT NULL REFERENCES public.plans(id) ON DELETE RESTRICT,
     status TEXT DEFAULT 'active' CHECK (status IN ('active', 'cancelled', 'past_due', 'trialing')),
-    hotmart_subscription_id TEXT UNIQUE,
+    stripe_subscription_id TEXT UNIQUE,
     current_period_start TIMESTAMP WITH TIME ZONE,
     current_period_end TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL

@@ -65,7 +65,7 @@ graph TB
 
     subgraph EXT["🔌 Serviços Externos"]
         GEMINI["Google Gemini API<br/>(IA Assistente)"]
-        HOTMART["Hotmart<br/>(Pagamentos)"]
+        STRIPE["Stripe<br/>(Mensalidades)"]
         RESEND["Resend<br/>(E-mails)"]
     end
 
@@ -74,6 +74,8 @@ graph TB
     SSR --> DB
     API_ROUTES --> GEMINI
     API_ROUTES --> DB
+    STRIPE -->|webhook| API_ROUTES
+    API_ROUTES --> STRIPE
 
     DB --> RLS
     DB --> DBFUNC
@@ -82,7 +84,6 @@ graph TB
 
     EDGE --> DB
     EDGE --> GEMINI
-    HOTMART -->|webhook| EDGE
     EDGE --> RESEND
 ```
 
@@ -118,7 +119,7 @@ graph TB
 | **Supabase PostgreSQL** | Railway PostgreSQL | Banco relacional completo (cursos, questões, progresso, planos) |
 | **Supabase Realtime** | Redis + WebSocket | Listeners no chat IA, status de redação, notificações |
 | **Supabase Storage** | Cloudflare R2 | PDFs, vídeos, vade mecum, imagens de perfil |
-| **Supabase Edge Functions** | Fastify + BullMQ | Webhooks Hotmart, correção de redação, jobs assíncronos |
+| **Supabase Edge Functions** | Fastify + BullMQ | Jobs pesados (ex.: correção de redação) |
 | **Row Level Security (RLS)** | Middleware de auth | Controle de acesso por plano direto no banco |
 | **Database Functions (PL/pgSQL)** | Services no Fastify | Triggers, agregações, cálculos do dashboard |
 
@@ -127,7 +128,7 @@ graph TB
 | Serviço | Uso |
 |---------|-----|
 | **Google Gemini API** | IA Assistente (chat, provas, redação) |
-| **Hotmart** | Pagamentos e assinaturas |
+| **Stripe** | Checkout, assinatura mensal, portal do cliente, webhooks |
 | **Resend** | E-mails transacionais (free tier: 3k/mês) |
 
 ---
@@ -181,7 +182,7 @@ erDiagram
         string name "ESA | Combo Forcas | Acesso Total"
         string slug UK
         int price_cents "4700 | 6700 | 8700"
-        string hotmart_product_id
+        string stripe_price_id
         string description
         boolean is_active
         timestamp created_at
@@ -198,7 +199,7 @@ erDiagram
         uuid user_id FK
         uuid plan_id FK
         enum status "active | cancelled | past_due | trialing"
-        string hotmart_subscription_id UK
+        string stripe_subscription_id UK
         timestamp trial_ends_at
         timestamp current_period_start
         timestamp current_period_end
@@ -533,7 +534,7 @@ const { data: stats } = await supabase.from('user_stats').select('*').single();
 
 | Função | Trigger | Descrição |
 |--------|---------|-----------|
-| `hotmart-webhook` | HTTP POST (Hotmart) | Processa compra, cancelamento, reembolso |
+| `POST /api/webhooks/stripe` | HTTP POST (Stripe) | checkout.session.completed, invoice.paid, subscription updated/deleted |
 | `evaluate-essay` | Chamado pela API Route | Worker de correção de redação com Gemini |
 | `send-welcome-email` | Database Webhook (INSERT em users) | Envia e-mail de boas-vindas via Resend |
 | `cleanup-expired-trials` | pg_cron (diário) | Cancela trials de 7 dias expirados |
@@ -703,7 +704,7 @@ bravura-app/
 │   │   ├── 009_create_rls_policies.sql
 │   │   └── 010_create_triggers.sql
 │   ├── functions/                        # Edge Functions
-│   │   ├── hotmart-webhook/
+│   │   ├── stripe-webhook/   # legado no doc; implementação real: Next.js /api/webhooks/stripe
 │   │   │   └── index.ts
 │   │   ├── evaluate-essay/
 │   │   │   └── index.ts
@@ -894,7 +895,7 @@ export const config = {
 | **Auth** | Supabase Auth (JWT httpOnly, refresh automático via middleware) |
 | **Acesso por plano** | RLS policies no PostgreSQL (não depende do código) |
 | **Admin** | `users.role = 'admin'` verificado por RLS |
-| **Webhooks** | Validação HMAC da assinatura do Hotmart |
+| **Webhooks** | stripe.webhooks.constructEvent (raw body) |
 | **API Key Gemini** | Nunca exposta — só roda no server (API Routes / Edge Functions) |
 | **Rate limiting IA** | Contador em `user_stats.total_tokens_used`, resetado mensalmente |
 | **XSS** | React escapa HTML + CSP headers no Next.js |
@@ -922,7 +923,7 @@ export const config = {
 | Supabase (Pro — 8 GB db, 250 GB storage) | ~R\$ 130/mês |
 | Vercel (Pro) | ~R\$ 100/mês |
 | Gemini API (Flash 2.0) | ~R\$ 50-150/mês |
-| Hotmart (comissão ~9.9%) | ~R\$ 600/mês |
+| Stripe (~3,99% + taxa fixa) | varia com o volume |
 | Resend | R\$ 0 (free tier) |
 | Domínio | ~R\$ 5/mês (R\$ 50/ano) |
 | **Total** | **~R\$ 900-1.000/mês** |
@@ -932,7 +933,7 @@ export const config = {
 | | Valor |
 |---|---|
 | Receita bruta | R\$ 6.000/mês |
-| Hotmart (~9.9%) | -R\$ 594 |
+| Stripe (taxa) | proporcional ao faturamento |
 | Infraestrutura | -R\$ 400 |
 | **Lucro** | **~R\$ 5.000/mês** |
 
@@ -979,7 +980,7 @@ export const config = {
 - [ ] Registro de treino + gráficos de evolução
 
 ### Fase 4 — Billing + Go-Live *(2 semanas)*
-- [ ] Edge Function: webhook Hotmart (compra, cancelamento, reembolso)
+- [ ] Stripe Checkout + webhook + Customer Portal (compra, cancelamento, falha de cobrança)
 - [ ] Controle de acesso por plano ativo (RLS já está pronto)
 - [ ] Trial de 7 dias + cancelamento automático (pg_cron)
 - [ ] E-mails transacionais (Resend): boas-vindas, lembrete
@@ -1007,9 +1008,10 @@ SUPABASE_SERVICE_ROLE_KEY=eyJxxx  # só no servidor, NUNCA no frontend
 # ===== GOOGLE GEMINI (IA) =====
 GEMINI_API_KEY=AIzaXXX
 
-# ===== HOTMART (PAGAMENTOS) =====
-HOTMART_TOKEN=xxx
-HOTMART_WEBHOOK_SECRET=xxx
+# ===== STRIPE (MENSALIDADE) =====
+STRIPE_SECRET_KEY=sk_test_xxx
+STRIPE_WEBHOOK_SECRET=whsec_xxx
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_xxx
 
 # ===== EMAIL (RESEND) =====
 RESEND_API_KEY=re_xxx
