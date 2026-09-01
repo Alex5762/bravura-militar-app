@@ -4,6 +4,23 @@ export type CourseCategory = 'forcas_armadas' | 'policiais' | 'bombeiros';
 
 export type LessonType = 'video' | 'text' | 'pdf' | 'exercise';
 
+export type QuestionSubject =
+  | 'matematica'
+  | 'portugues'
+  | 'historia'
+  | 'geografia'
+  | 'ingles'
+  | 'fisica'
+  | 'quimica'
+  | 'direito'
+  | 'geral';
+
+export type QuestionDifficulty = 'facil' | 'medio' | 'dificil';
+
+export type ExamType = 'simulado' | 'treino_rapido' | 'prova_anterior' | 'recuperacao_erros';
+
+export type ExamSessionStatus = 'in_progress' | 'completed' | 'abandoned';
+
 export interface TargetExamInfo {
   id: TargetExamId;
   name: string;
@@ -114,6 +131,113 @@ export interface UserStats {
   subjects_breakdown: Record<string, { answered: number; correct: number }>;
   last_activity_at: string | null;
   updated_at: string;
+}
+
+// ==========================================
+// TIPOS DO BLOCO 3: QUESTÕES & SIMULADOS
+// ==========================================
+
+export interface Question {
+  id: string;
+  target_exam: TargetExamId | 'GERAL';
+  subject: QuestionSubject;
+  topic: string;
+  difficulty: QuestionDifficulty;
+  statement: string;
+  options: string[];
+  correct_option_index: number;
+  explanation: string;
+  source_exam: string;
+  recommended_seconds: number;
+  created_at?: string;
+}
+
+export interface ExamSession {
+  id: string;
+  user_id: string;
+  exam_type: ExamType;
+  target_exam: string;
+  filters: {
+    subjects?: QuestionSubject[];
+    difficulty?: QuestionDifficulty;
+    question_count?: number;
+  };
+  total_questions: number;
+  correct_count: number;
+  time_limit_seconds: number;
+  time_spent_seconds: number;
+  score_percentage: number;
+  status: ExamSessionStatus;
+  started_at: string;
+  finished_at?: string | null;
+}
+
+export interface ExamAnswer {
+  id?: string;
+  session_id: string;
+  question_id: string;
+  selected_option: number;
+  is_correct: boolean;
+  time_spent_seconds: number;
+  answered_at?: string;
+}
+
+export interface QuestionWithAnswer extends Question {
+  selected_option?: number;
+  is_correct?: boolean;
+  is_marked_for_review?: boolean;
+}
+
+export interface ErrorNotebookItem {
+  id: string;
+  user_id: string;
+  question_id: string;
+  times_wrong: number;
+  last_wrong_at: string;
+  resolved: boolean;
+  resolved_at?: string | null;
+  notes?: string | null;
+  question?: Question;
+}
+
+// ==========================================
+// TIPOS DO BLOCO 3: FLASHCARDS (SRS / ANKI)
+// ==========================================
+
+export interface FlashcardDeck {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  target_exam: TargetExamId | 'GERAL';
+  subject: QuestionSubject;
+  total_cards: number;
+  created_at?: string;
+}
+
+export interface Flashcard {
+  id: string;
+  deck_id: string;
+  front_text: string;
+  back_text: string;
+  explanation?: string | null;
+  sort_order: number;
+  created_at?: string;
+}
+
+export interface UserFlashcardProgress {
+  id?: string;
+  user_id: string;
+  card_id: string;
+  interval_days: number;
+  ease_factor: number;
+  repetitions: number;
+  next_review_at: string;
+  last_reviewed_at?: string | null;
+}
+
+export interface FlashcardWithProgress extends Flashcard {
+  progress?: UserFlashcardProgress | null;
 }
 
 export interface NavItem {

@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Sparkles,
   Zap,
+  RotateCcw,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -49,9 +50,21 @@ export function Sidebar({
       icon: FileCheck2,
     },
     {
+      title: "Caderno de Erros",
+      href: "/erros",
+      icon: RotateCcw,
+      badge: "Auto",
+    },
+    {
+      title: "Flashcards SRS",
+      href: "/flashcards",
+      icon: BrainCircuit,
+      badge: "Anki",
+    },
+    {
       title: "IA Assistente 24/7",
       href: "/ia",
-      icon: BrainCircuit,
+      icon: Sparkles,
       badge: "IA",
     },
     {

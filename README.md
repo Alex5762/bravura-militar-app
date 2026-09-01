@@ -157,7 +157,7 @@ Inclui:
 - Flashcards;
 - Repetição espaçada (SRS).
 
-**Status:** ⬜ A implementar
+**Status:** 🟡 Implementado (aguardando validação formal)
 
 ---
 
@@ -269,8 +269,8 @@ Os valores e escopos permanecem sujeitos à validação comercial antes do lanç
 
 ## 🚧 Status geral
 
-**Fase:** Bloco 1 e Bloco 2 Validados 🟢 → Início do Bloco 3 (Simulados, Caderno de Erros & Flashcards)
+**Fase:** Bloco 1 e Bloco 2 Validados 🟢 → Bloco 3 Implementado 🟡 (Simulados, Caderno de Erros & Flashcards)
 
-**Próximo marco:** Implementação do Bloco 3 (Simulados, Caderno de Erros & Flashcards) com base na Matriz de Agent Skills
+**Próximo marco:** Validação formal do Bloco 3 e início do Bloco 4 (Oficina de Redação & IA Assistente)
 
 > O README deve acompanhar o estado real do projeto. Ao concluir e validar cada bloco, este documento deve ser atualizado com o status correspondente e os principais marcos alcançados.
