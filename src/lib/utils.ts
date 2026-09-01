@@ -16,7 +16,45 @@ export function formatPrice(cents: number) {
 export function formatDuration(seconds: number) {
   const mins = Math.floor(seconds / 60);
   const remainingSecs = seconds % 60;
+  if (mins === 0) return `${remainingSecs}s`;
+  if (remainingSecs === 0) return `${mins} min`;
   return `${mins}m ${remainingSecs}s`;
+}
+
+export function formatStudyTime(seconds: number): string {
+  if (!seconds || seconds <= 0) return "0 min";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours > 0) {
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  return `${minutes} min`;
+}
+
+export function getCategoryLabel(category: string): string {
+  switch (category) {
+    case "forcas_armadas":
+      return "Forças Armadas";
+    case "policiais":
+      return "Carreiras Policiais";
+    case "bombeiros":
+      return "Corpo de Bombeiros";
+    default:
+      return "Geral";
+  }
+}
+
+export function getCategoryBadgeClass(category: string): string {
+  switch (category) {
+    case "forcas_armadas":
+      return "bg-amber-500/10 text-amber-400 border-amber-500/30";
+    case "policiais":
+      return "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
+    case "bombeiros":
+      return "bg-red-500/10 text-red-400 border-red-500/30";
+    default:
+      return "bg-gray-800 text-gray-300 border-gray-700";
+  }
 }
 
 export function getInitials(name: string): string {
