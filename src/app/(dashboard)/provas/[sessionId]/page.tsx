@@ -76,10 +76,16 @@ export default function SimuladoAtivoPage() {
         }
 
         // 2. Busca questões compatíveis no Supabase
-        const { data: dbQuestions } = await supabase
-          .from("questions")
-          .select("*")
-          .limit(resolvedSession.total_questions || 10);
+        const recoveryIds = (resolvedSession.filters as any)?.recoveryQuestionIds;
+        let query = supabase.from("questions").select("*");
+
+        if (recoveryIds && Array.isArray(recoveryIds) && recoveryIds.length > 0) {
+          query = query.in("id", recoveryIds);
+        } else {
+          query = query.limit(resolvedSession.total_questions || 10);
+        }
+
+        const { data: dbQuestions } = await query;
 
         let resolvedQuestions: QuestionWithAnswer[] = [];
         if (dbQuestions && dbQuestions.length > 0) {
@@ -89,10 +95,16 @@ export default function SimuladoAtivoPage() {
           }));
         } else {
           // Fallback para as questões iniciais
-          resolvedQuestions = INITIAL_QUESTIONS.slice(
-            0,
-            resolvedSession.total_questions || INITIAL_QUESTIONS.length
-          );
+          if (recoveryIds && Array.isArray(recoveryIds) && recoveryIds.length > 0) {
+            resolvedQuestions = INITIAL_QUESTIONS.filter((q) =>
+              recoveryIds.includes(q.id)
+            );
+          } else {
+            resolvedQuestions = INITIAL_QUESTIONS.slice(
+              0,
+              resolvedSession.total_questions || INITIAL_QUESTIONS.length
+            );
+          }
         }
 
         // 3. Busca respostas já registradas nesta sessão

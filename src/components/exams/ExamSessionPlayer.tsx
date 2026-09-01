@@ -102,12 +102,16 @@ export function ExamSessionPlayer({
 
       if (error) {
         console.error("Erro ao salvar resposta no banco:", error);
+        setSaveStatus("Erro ao salvar");
+        setTimeout(() => setSaveStatus(null), 3000);
+      } else {
+        setSaveStatus("Salvo");
+        setTimeout(() => setSaveStatus(null), 1500);
       }
-      setSaveStatus("Salvo");
-      setTimeout(() => setSaveStatus(null), 1500);
     } catch (err) {
       console.error("Erro na mutação de resposta:", err);
-      setSaveStatus(null);
+      setSaveStatus("Erro de conexão");
+      setTimeout(() => setSaveStatus(null), 3000);
     }
   };
 

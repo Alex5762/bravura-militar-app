@@ -177,28 +177,38 @@ BEGIN
     WHERE id = NEW.question_id;
 
     IF v_user_id IS NOT NULL THEN
-        -- 1. Atualiza user_stats com quantidade respondida e acertos
-        INSERT INTO public.user_stats (user_id, total_questions_answered, total_correct, last_activity_at, updated_at)
-        VALUES (
-            v_user_id,
-            1,
-            CASE WHEN NEW.is_correct THEN 1 ELSE 0 END,
-            timezone('utc'::text, now()),
-            timezone('utc'::text, now())
-        )
-        ON CONFLICT (user_id) DO UPDATE SET
-            total_questions_answered = user_stats.total_questions_answered + 1,
-            total_correct = user_stats.total_correct + CASE WHEN NEW.is_correct THEN 1 ELSE 0 END,
-            last_activity_at = timezone('utc'::text, now()),
-            updated_at = timezone('utc'::text, now());
+        IF TG_OP = 'INSERT' THEN
+            -- 1. Inserção de nova resposta: incrementa questões respondidas e acertos
+            INSERT INTO public.user_stats (user_id, total_questions_answered, total_correct, last_activity_at, updated_at)
+            VALUES (
+                v_user_id,
+                1,
+                CASE WHEN NEW.is_correct THEN 1 ELSE 0 END,
+                timezone('utc'::text, now()),
+                timezone('utc'::text, now())
+            )
+            ON CONFLICT (user_id) DO UPDATE SET
+                total_questions_answered = user_stats.total_questions_answered + 1,
+                total_correct = user_stats.total_correct + CASE WHEN NEW.is_correct THEN 1 ELSE 0 END,
+                last_activity_at = timezone('utc'::text, now()),
+                updated_at = timezone('utc'::text, now());
 
-        -- 2. Alimenta ou atualiza o Caderno de Erros Inteligente
+        ELSIF TG_OP = 'UPDATE' THEN
+            -- 2. Atualização de resposta existente: ajusta acertos sem re-incrementar total_questions_answered
+            UPDATE public.user_stats
+            SET total_correct = user_stats.total_correct + (CASE WHEN NEW.is_correct THEN 1 ELSE 0 END) - (CASE WHEN OLD.is_correct THEN 1 ELSE 0 END),
+                last_activity_at = timezone('utc'::text, now()),
+                updated_at = timezone('utc'::text, now())
+            WHERE user_id = v_user_id;
+        END IF;
+
+        -- 3. Atualiza o Caderno de Erros Inteligente
         IF NOT NEW.is_correct THEN
             -- Errou a questão: adiciona ou incrementa no Caderno de Erros
             INSERT INTO public.error_notebook (user_id, question_id, times_wrong, last_wrong_at, resolved)
             VALUES (v_user_id, NEW.question_id, 1, timezone('utc'::text, now()), false)
             ON CONFLICT (user_id, question_id) DO UPDATE SET
-                times_wrong = error_notebook.times_wrong + 1,
+                times_wrong = CASE WHEN TG_OP = 'INSERT' THEN error_notebook.times_wrong + 1 ELSE error_notebook.times_wrong END,
                 last_wrong_at = timezone('utc'::text, now()),
                 resolved = false,
                 resolved_at = NULL;
@@ -217,9 +227,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-DROP TRIGGER IF EXISTS on_exam_answer_inserted ON public.exam_answers;
-CREATE TRIGGER on_exam_answer_inserted
-    AFTER INSERT ON public.exam_answers
+DROP TRIGGER IF EXISTS on_exam_answer_changed ON public.exam_answers;
+CREATE TRIGGER on_exam_answer_changed
+    AFTER INSERT OR UPDATE ON public.exam_answers
     FOR EACH ROW EXECUTE FUNCTION public.handle_exam_answer_trigger();
 
 -- ==============================================================================

@@ -88,6 +88,22 @@ export function ErrorNotebookList({ initialItems, userId }: ErrorNotebookListPro
         }
       }
 
+      const recoveryQuestionIds = pendingQuestions.map((i) => i.question_id);
+
+      sessionStorage.setItem(
+        `exam_config_${sessionId}`,
+        JSON.stringify({
+          targetExam: pendingQuestions[0]?.question?.target_exam || "ESA",
+          selectedSubjects: Array.from(
+            new Set(pendingQuestions.map((i) => i.question!.subject))
+          ),
+          questionCount: questionCount,
+          timeLimitSeconds: questionCount * 180,
+          difficulty: "medio",
+          recoveryQuestionIds: recoveryQuestionIds,
+        })
+      );
+
       router.push(`/provas/${sessionId}`);
     } catch (err) {
       console.error("Erro ao gerar simulado de recuperação:", err);

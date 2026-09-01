@@ -106,7 +106,8 @@ export function ExamResultView({
         data: { user },
       } = await supabase.auth.getUser();
 
-      const newSessionId = `recovery-${Date.now()}`;
+      const recoveryQuestions = questions.filter((q) => wrongQuestionIds.includes(q.id));
+      let finalSessionId = `recovery-${Date.now()}`;
 
       if (user) {
         const { data: newSession } = await supabase
@@ -117,6 +118,7 @@ export function ExamResultView({
             target_exam: session.target_exam,
             filters: {
               recovered_from_session: session.id,
+              recoveryQuestionIds: wrongQuestionIds,
               question_count: wrongQuestionIds.length,
             },
             total_questions: wrongQuestionIds.length,
@@ -127,12 +129,23 @@ export function ExamResultView({
           .single();
 
         if (newSession) {
-          router.push(`/provas/${newSession.id}`);
-          return;
+          finalSessionId = newSession.id;
         }
       }
 
-      router.push(`/provas/${newSessionId}`);
+      sessionStorage.setItem(
+        `exam_config_${finalSessionId}`,
+        JSON.stringify({
+          targetExam: session.target_exam,
+          selectedSubjects: Array.from(new Set(recoveryQuestions.map((q) => q.subject))),
+          questionCount: recoveryQuestions.length,
+          timeLimitSeconds: recoveryQuestions.length * 180,
+          difficulty: "medio",
+          recoveryQuestionIds: wrongQuestionIds,
+        })
+      );
+
+      router.push(`/provas/${finalSessionId}`);
     } catch (err) {
       console.error("Erro ao gerar prova de recuperação:", err);
     } finally {
