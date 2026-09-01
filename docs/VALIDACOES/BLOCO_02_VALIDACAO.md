@@ -2,7 +2,7 @@
 
 **Projeto:** Bravura Militar  
 **Bloco:** 2 — Hub Principal, Cursos & Player  
-**Status:** 🟢 VALIDADO  
+**Status:** 🟢 VALIDADO — HARDENING CONCLUÍDO  
 **Data do fechamento:** 31/08/2026
 
 ## 1. Objetivo
@@ -23,11 +23,11 @@ Uma rodada corretiva foi executada pelo agente e posteriormente reavaliada.
 
 ### 🟢 Autorização de aulas
 
-A policy de leitura de `lessons` passou a considerar conteúdo de preview e assinatura/plano aplicável, substituindo a autorização anterior baseada somente na publicação do curso.
+A policy de leitura de `lessons` considera curso publicado como pré-condição e, em seguida, conteúdo de preview ou assinatura/plano aplicável. Assim, conteúdo de curso não publicado não fica acessível por essas condições.
 
 ### 🟢 Persistência
 
-Os `upsert`s de progresso e anotações passaram a verificar explicitamente `error`. Em falha de persistência, o estado otimista do progresso é revertido e a falha é tratada em vez de ser apresentada silenciosamente como sucesso.
+Os `upsert`s de progresso e anotações verificam explicitamente `error`. Em falha de persistência, o estado otimista do progresso é revertido e a falha é tratada em vez de ser apresentada silenciosamente como sucesso.
 
 ### 🟢 Rotas e recursos inexistentes
 
@@ -43,7 +43,7 @@ O executor registrou a utilização das skills homologadas previstas na matriz d
 - `security-review` — autorização e exposição indevida de conteúdo;
 - `systematic-debugging` — investigação e correção das falhas encontradas.
 
-A revisão independente confirmou no código as correções críticas que haviam sido solicitadas após a primeira auditoria.
+A revisão independente confirmou no código as correções críticas solicitadas após a primeira auditoria e o hardening da regra de publicação.
 
 ## 5. Critérios de aceite
 
@@ -70,6 +70,7 @@ A revisão independente confirmou no código as correções críticas que haviam
 - [x] Foreign keys e índices previstos.
 - [x] RLS para dados de progresso.
 - [x] Controle de acesso às aulas por preview/plano implementado.
+- [x] Curso não publicado bloqueia o acesso às aulas.
 - [x] Revisão de segurança realizada.
 
 ### Qualidade
@@ -79,18 +80,28 @@ A revisão independente confirmou no código as correções críticas que haviam
 - [x] Skills obrigatórias registradas.
 - [x] Auditoria independente realizada.
 - [x] Correções críticas confirmadas no código.
+- [x] Hardening de publicação concluído.
 
-## 6. Pendência de hardening registrada
+## 6. Hardening de publicação
 
-A policy de acesso por preview/plano foi corrigida e atende ao critério de autorização do bloco. Como melhoria futura de hardening, deve-se definir explicitamente se conteúdo marcado como preview ou pertencente a um curso deve continuar acessível quando `courses.is_published = false`. Essa decisão deve ser incorporada à política definitiva de publicação antes de conteúdo comercial real entrar no ambiente de produção.
+A ressalva registrada na primeira aprovação foi resolvida com uma migration adicional de hardening. A regra final exige que o curso esteja publicado antes que a condição de preview ou assinatura/plano seja avaliada para permitir a leitura da aula.
 
-Essa observação **não bloqueia o fechamento do Bloco 2**.
+Cenários esperados:
+
+| Curso | Aula | Assinatura | Resultado |
+|---|---|---|---|
+| Publicado | Preview | Não | ✅ Permitido |
+| Publicado | Premium | Compatível | ✅ Permitido |
+| Publicado | Premium | Não | ❌ Negado |
+| Não publicado | Preview | Não | ❌ Negado |
+| Não publicado | Premium | Compatível | ❌ Negado |
+| Publicado | Premium | Plano incompatível | ❌ Negado |
 
 ## 7. Decisão final
 
-> **🟢 BLOCO 2 — VALIDADO**
+> **🟢 BLOCO 2 — VALIDADO E FECHADO**
 
-As pendências críticas encontradas na primeira auditoria foram corrigidas e confirmadas no estado posterior do repositório. O bloco está liberado para continuidade do desenvolvimento.
+As pendências críticas encontradas na primeira auditoria foram corrigidas, o hardening de publicação foi concluído e as correções foram confirmadas no estado posterior do repositório. O bloco está liberado para continuidade do desenvolvimento.
 
 ## 8. Próximo passo
 
