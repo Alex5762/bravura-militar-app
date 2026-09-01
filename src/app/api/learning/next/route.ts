@@ -36,23 +36,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Habilidade não encontrada." }, { status: 404 });
     }
 
+    // O cliente pode solicitar o exame, mas o servidor continua sendo a
+    // autoridade. O vínculo da habilidade limita o contexto permitido.
     const requestedExam = typeof body?.targetExam === "string" ? body.targetExam : skill.target_exam;
     const targetExam = TARGET_EXAMS.has(requestedExam) ? requestedExam : skill.target_exam;
+    const effectiveExam = targetExam === skill.target_exam || skill.target_exam === "GERAL"
+      ? targetExam
+      : skill.target_exam;
 
     const daysUntilExam =
       typeof body?.daysUntilExam === "number" && Number.isFinite(body.daysUntilExam)
         ? Math.max(0, Math.min(3650, body.daysUntilExam))
         : null;
 
-    const prerequisiteGap = body?.prerequisiteGap === true;
     const recentActivityIds = Array.isArray(body?.recentActivityIds)
-      ? body.recentActivityIds.filter((id: unknown): id is string => typeof id === "string").slice(0, 50)
+      ? body.recentActivityIds
+          .filter((id: unknown): id is string => typeof id === "string")
+          .slice(0, 50)
       : [];
+
+    // Lacunas de pré-requis são derivadas no servidor. V1 usa apenas a
+    // ausência de domínio consolidado em habilidades-pai explicitamente
+    // cadastradas; nunca aceita esse diagnóstico do cliente.
+    let prerequisiteGap = false;
+    const { data: parentSkills, error: parentError } = await supabase
+      .from("skills")
+      .select("id")
+      .eq("parent_skill_id", skillId)
+      .limit(20);
+
+    if (parentError) throw parentError;
+    if (parentSkills?.length) {
+      const { data: parentMastery, error: masteryError } = await supabase
+        .from("skill_mastery")
+        .select("skill_id, state")
+        .eq("user_id", user.id)
+        .in("skill_id", parentSkills.map((item) => item.id));
+
+      if (masteryError) throw masteryError;
+      prerequisiteGap = parentSkills.some(
+        (parent) => !parentMastery?.some(
+          (mastery) => mastery.skill_id === parent.id && mastery.state === "consolidated"
+        )
+      );
+    }
 
     const result = await getNextLearningActivity({
       userId: user.id,
       skillId,
-      targetExam,
+      targetExam: effectiveExam,
       daysUntilExam,
       examRelevance: Number(skill.exam_relevance) || 3,
       recentErrors: 0,
