@@ -1,36 +1,63 @@
 import { createClient } from "@/lib/supabase/server";
-import type { LearningAction } from "./next-learning-action";
+import type { LearningAction, LearningPriorityInput } from "./next-learning-action";
+import { chooseNextLearningAction } from "./next-learning-action";
 import { selectActivity, type ActivityCandidate } from "./activity-selector";
-import type { SkillMastery } from "@/types/mastery";
+import type { LearningEvidence, SkillMastery } from "@/types/mastery";
 
 export interface LearningCandidate extends ActivityCandidate {
   statement?: string;
   frontText?: string;
-  sourceExam?: string | null;
 }
 
 export interface NextLearningActivityInput {
   userId: string;
   skillId: string;
   targetExam: string;
-  action: LearningAction;
+  daysUntilExam: number | null;
+  examRelevance: number;
+  recentErrors: number;
+  prerequisiteGap: boolean;
   recentActivityIds?: string[];
 }
 
-/**
- * Data-access layer for the adaptive learning loop.
- * It fetches existing content only; pedagogical decisions remain in the
- * deterministic engine and activity selector.
- */
-export async function getLearningCandidates(
+export async function getSkillMastery(userId: string, skillId: string): Promise<SkillMastery | null> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("skill_mastery")
+    .select("user_id, skill_id, state, evidence_count, recent_accuracy, last_evidence_at, updated_at")
+    .eq("user_id", userId)
+    .eq("skill_id", skillId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data as SkillMastery | null;
+}
+
+export async function getRecentLearningEvidence(
   userId: string,
+  skillId: string,
+  limit = 5
+): Promise<LearningEvidence[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("learning_evidence")
+    .select("id, user_id, skill_id, activity_id, activity_type, result, difficulty, intervention_type, metadata, created_at")
+    .eq("user_id", userId)
+    .eq("skill_id", skillId)
+    .order("created_at", { ascending: false })
+    .limit(Math.max(1, Math.min(limit, 20)));
+
+  if (error) throw error;
+  return (data ?? []) as LearningEvidence[];
+}
+
+export async function getLearningCandidates(
   skillId: string,
   targetExam: string,
   recentActivityIds: string[] = []
 ): Promise<LearningCandidate[]> {
   const supabase = createClient();
-
-  const [{ data: questions }, { data: flashcards }] = await Promise.all([
+  const [{ data: questions, error: questionError }, { data: flashcards, error: flashcardError }] = await Promise.all([
     supabase
       .from("questions")
       .select("id, skill_id, difficulty, target_exam, source_exam, statement")
@@ -44,7 +71,11 @@ export async function getLearningCandidates(
       .limit(30),
   ]);
 
-  const candidates: LearningCandidate[] = [
+  if (questionError) throw questionError;
+  if (flashcardError) throw flashcardError;
+
+  const recent = new Set(recentActivityIds);
+  return [
     ...(questions ?? []).map((question) => ({
       id: question.id,
       skillId: question.skill_id,
@@ -60,42 +91,35 @@ export async function getLearningCandidates(
       type: "flashcard" as const,
       frontText: card.front_text,
     })),
-  ];
-
-  return candidates.filter((candidate) => !recentActivityIds.includes(candidate.id));
+  ].filter((candidate) => !recent.has(candidate.id));
 }
 
 export async function getNextLearningActivity(
   input: NextLearningActivityInput
-): Promise<LearningCandidate | null> {
-  const candidates = await getLearningCandidates(
-    input.userId,
-    input.skillId,
-    input.targetExam,
-    input.recentActivityIds
-  );
+): Promise<{ action: LearningAction; activity: LearningCandidate | null; mastery: SkillMastery | null }> {
+  const [mastery, evidence] = await Promise.all([
+    getSkillMastery(input.userId, input.skillId),
+    getRecentLearningEvidence(input.userId, input.skillId),
+  ]);
 
-  return selectActivity(candidates, {
-    action: input.action,
-    masteryState: "developing",
+  const priority: LearningPriorityInput = {
+    state: mastery?.state ?? "not_evaluated",
+    examRelevance: Math.max(1, Math.min(5, input.examRelevance)),
+    daysUntilExam: input.daysUntilExam,
+    recentAccuracy: mastery?.recent_accuracy ?? 0,
+    recentErrors: input.recentErrors ?? evidence.filter((item) => item.result === "incorrect" || item.result === "failed").length,
+    prerequisiteGap: input.prerequisiteGap,
+  };
+
+  const action = chooseNextLearningAction(priority);
+  const candidates = await getLearningCandidates(input.skillId, input.targetExam, input.recentActivityIds);
+  const activity = selectActivity(candidates, {
+    action,
+    masteryState: priority.state,
     targetExam: input.targetExam,
     skillId: input.skillId,
     recentActivityIds: input.recentActivityIds,
-  });
-}
+  }) as LearningCandidate | null;
 
-export async function getSkillMastery(
-  userId: string,
-  skillId: string
-): Promise<SkillMastery | null> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from("skill_mastery")
-    .select("user_id, skill_id, state, evidence_count, recent_accuracy, last_evidence_at, updated_at")
-    .eq("user_id", userId)
-    .eq("skill_id", skillId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data as SkillMastery | null;
+  return { action, activity, mastery };
 }
