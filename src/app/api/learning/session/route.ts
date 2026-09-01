@@ -18,58 +18,38 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => null);
     const skillId = typeof body?.skillId === "string" ? body.skillId : "";
-    if (!skillId) {
-      return NextResponse.json({ error: "skillId é obrigatório." }, { status: 400 });
-    }
+    if (!skillId) return NextResponse.json({ error: "skillId é obrigatório." }, { status: 400 });
 
     const { data: skill, error: skillError } = await supabase
       .from("skills")
-      .select("id, target_exam, exam_relevance")
+      .select("id, target_exam, exam_relevance, parent_skill_id")
       .eq("id", skillId)
       .maybeSingle();
 
     if (skillError) throw skillError;
-    if (!skill) {
-      return NextResponse.json({ error: "Habilidade não encontrada." }, { status: 404 });
-    }
+    if (!skill) return NextResponse.json({ error: "Habilidade não encontrada." }, { status: 404 });
 
-    // Contexto do exame é determinado pelo vínculo da habilidade. O cliente
-    // não pode elevar artificialmente a relevância da habilidade.
     const targetExam = skill.target_exam;
-    const daysUntilExam =
-      typeof body?.daysUntilExam === "number" && Number.isFinite(body.daysUntilExam)
-        ? Math.max(0, Math.min(MAX_DAYS, body.daysUntilExam))
-        : null;
+    const daysUntilExam = typeof body?.daysUntilExam === "number" && Number.isFinite(body.daysUntilExam)
+      ? Math.max(0, Math.min(MAX_DAYS, body.daysUntilExam))
+      : null;
 
     const recentActivityIds = Array.isArray(body?.recentActivityIds)
-      ? body.recentActivityIds
-          .filter((id: unknown): id is string => typeof id === "string")
-          .slice(0, MAX_RECENT_IDS)
+      ? body.recentActivityIds.filter((id: unknown): id is string => typeof id === "string").slice(0, MAX_RECENT_IDS)
       : [];
 
-    // Diagnóstico de pré-requisito é derivado no servidor.
+    // parent_skill_id está na habilidade atual e aponta para o pré-requisito.
     let prerequisiteGap = false;
-    const { data: parentSkills, error: parentError } = await supabase
-      .from("skills")
-      .select("id")
-      .eq("parent_skill_id", skillId)
-      .limit(20);
-
-    if (parentError) throw parentError;
-
-    if (parentSkills?.length) {
+    if (skill.parent_skill_id) {
       const { data: parentMastery, error: masteryError } = await supabase
         .from("skill_mastery")
-        .select("skill_id, state")
+        .select("state")
         .eq("user_id", user.id)
-        .in("skill_id", parentSkills.map((item) => item.id));
+        .eq("skill_id", skill.parent_skill_id)
+        .maybeSingle();
 
       if (masteryError) throw masteryError;
-      prerequisiteGap = parentSkills.some(
-        (parent) => !parentMastery?.some(
-          (mastery) => mastery.skill_id === parent.id && mastery.state === "consolidated"
-        )
-      );
+      prerequisiteGap = parentMastery?.state !== "consolidated";
     }
 
     const result = await getNextLearningActivity({
@@ -88,13 +68,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (result.activity.type !== "question") {
-      return NextResponse.json({
-        success: true,
-        action: result.action,
-        mastery: result.mastery,
-        activity: result.activity,
-        sessionId: null,
-      });
+      return NextResponse.json({ success: true, action: result.action, mastery: result.mastery, activity: result.activity, sessionId: null });
     }
 
     const { data: sessionId, error: rpcError } = await supabase.rpc("create_exam_session_rpc", {
@@ -109,13 +83,7 @@ export async function POST(req: NextRequest) {
 
     if (rpcError) throw rpcError;
 
-    return NextResponse.json({
-      success: true,
-      action: result.action,
-      mastery: result.mastery,
-      activity: result.activity,
-      sessionId,
-    });
+    return NextResponse.json({ success: true, action: result.action, mastery: result.mastery, activity: result.activity, sessionId });
   } catch (error) {
     console.error("Erro no endpoint /api/learning/session:", error);
     return NextResponse.json({ error: "Não foi possível iniciar o treino adaptativo." }, { status: 500 });
