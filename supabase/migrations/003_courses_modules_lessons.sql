@@ -68,14 +68,21 @@ CREATE POLICY "modules_read_published" ON public.modules
         )
     );
 
--- Políticas de Aulas: visualização para aulas de cursos publicados ou preview
-CREATE POLICY "lessons_read_published" ON public.lessons
+-- Políticas de Aulas: autorização restrita por plano de assinatura ativo ou degustação gratuita (is_free_preview = true)
+DROP POLICY IF EXISTS "lessons_read_published" ON public.lessons;
+DROP POLICY IF EXISTS "lessons_by_plan" ON public.lessons;
+
+CREATE POLICY "lessons_by_plan" ON public.lessons
     FOR SELECT USING (
-        EXISTS (
+        is_free_preview = true
+        OR EXISTS (
             SELECT 1 FROM public.modules m
             JOIN public.courses c ON c.id = m.course_id
+            JOIN public.plan_courses pc ON pc.course_id = c.id
+            JOIN public.subscriptions s ON s.plan_id = pc.plan_id
             WHERE m.id = lessons.module_id
-              AND c.is_published = true
+              AND s.user_id = auth.uid()
+              AND s.status = 'active'
         )
     );
 
@@ -196,3 +203,29 @@ VALUES
     ('33333333-3333-3333-3333-333333333315', '22222222-2222-2222-2222-222222222207', 'Propagação de Calor: Condução, Convecção e Irradiação', 'propagacao-de-calor-cbm', 'video', 'https://www.youtube.com/embed/dQw4w9WgXcQ', '<h3>Física do Fogo e Termodinâmica para Bombeiros</h3><p>Comportamento térmico dos materiais e dinâmica de propagação de incêndios.</p>', '/docs/materiais/termodinamica-cbm.pdf', 1440, 1, true),
     ('33333333-3333-3333-3333-333333333316', '22222222-2222-2222-2222-222222222207', 'Calor Sensível, Calor Latente e Mudanças de Fase', 'calor-sensivel-latente-cbm', 'video', 'https://www.youtube.com/embed/dQw4w9WgXcQ', '<h3>Equação Fundamental da Calorimetria</h3><p>Cálculo de quantidade de calor necessária para resfriamento e extinção de chamas.</p>', '/docs/materiais/calorimetria-cbm.pdf', 1320, 2, false)
 ON CONFLICT (module_id, slug) DO NOTHING;
+
+-- 6.4 Inserção de Planos e Relacionamentos Plan <-> Cursos
+INSERT INTO public.plans (id, name, slug, price_cents, description, is_active)
+VALUES
+    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Plano ESA Individual', 'esa', 4700, 'Acesso completo ao preparatório ESA.', true),
+    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Combo Forças Armadas', 'combo-forcas-armadas', 6700, 'Acesso a ESA, EsPCEx e EEAr.', true),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'Acesso Total Todas as Carreiras', 'acesso-total', 8700, 'Acesso a todas as Forças Armadas, PM e Bombeiros.', true)
+ON CONFLICT (slug) DO UPDATE SET
+    name = EXCLUDED.name,
+    price_cents = EXCLUDED.price_cents;
+
+INSERT INTO public.plan_courses (plan_id, course_id)
+VALUES
+    -- Plano ESA
+    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111101'),
+    -- Combo Forças Armadas (ESA, EsPCEx, EEAr)
+    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '11111111-1111-1111-1111-111111111101'),
+    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '11111111-1111-1111-1111-111111111102'),
+    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '11111111-1111-1111-1111-111111111103'),
+    -- Acesso Total (Todos os 5 cursos)
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc', '11111111-1111-1111-1111-111111111101'),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc', '11111111-1111-1111-1111-111111111102'),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc', '11111111-1111-1111-1111-111111111103'),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc', '11111111-1111-1111-1111-111111111104'),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc', '11111111-1111-1111-1111-111111111105')
+ON CONFLICT (plan_id, course_id) DO NOTHING;

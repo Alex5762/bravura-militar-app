@@ -8,40 +8,116 @@
 
 ---
 
-## 1. Agent Skills Utilizadas na Revisão
+## 1. Agent Skills Utilizadas na Revisão e Correções
 
-Em conformidade com a Matriz de Skills por Bloco (`MATRIZ_SKILLS_POR_BLOCO.md`), foram aplicadas as 5 skills obrigatórias:
+Em estrita conformidade com a Matriz de Skills por Bloco (`MATRIZ_SKILLS_POR_BLOCO.md`), foram aplicadas as 5 skills obrigatórias:
 
 | # | Skill | Escopo Revisado no Bloco 2 |
 |---|---|---|
-| **1** | **`supabase-official`** | Clientes `@supabase/ssr` (`client.ts`, `server.ts`, `middleware.ts`), consultas relacionais seguras e gerenciamento de sessão na persistência de progresso e anotações. |
-| **2** | **`postgresql-supabase-best-practices`** | Modelagem das tabelas `modules`, `lessons`, `user_progress`, constraints de integridade, índices de performance e policies de Row Level Security (RLS `auth.uid() = user_id`), além de triggers de agregação em `user_stats`. |
-| **3** | **`react-nextjs-best-practices`** | Estrutura de rotas App Router (`/cursos`, `/cursos/[slug]`, `/cursos/[slug]/aula/[lessonId]`), isolamento de Client Components, estados de loading com skeleton, mobile-first e WCAG AAA. |
-| **4** | **`security-review`** | Autorização de acesso por plano de assinatura e preview gratuito (`is_free_preview`), blindagem contra XSS na renderização de conteúdo teórico e isolamento estrito de dados do aluno no banco. |
-| **5** | **`systematic-debugging`** | Análise de causa-raiz para cenários de concorrência, hidratação de sessão assíncrona no player e tratamento de fallback para resiliência offline/local. |
+| **1** | **`supabase-official`** | Clientes `@supabase/ssr`, verificação explícita do objeto `{ error }` em mutações assíncronas do Supabase e gerenciamento de sessão resiliente. |
+| **2** | **`postgresql-supabase-best-practices`** | Políticas RLS estritas em `public.lessons` (`lessons_by_plan` com checagem de assinatura ativa em `subscriptions` + `plan_courses` e `is_free_preview = true`), triggers em `user_stats` e seed relacional. |
+| **3** | **`react-nextjs-best-practices`** | Rotas dinâmicas do App Router, remoção total de fallbacks arbitrários (`INITIAL_COURSES[0]`), telas 404 estritas para cursos e aulas inexistentes, e acessibilidade. |
+| **4** | **`security-review`** | Fechamento de brechas de autorização em aulas pagas, validação de integridade em upserts e proteção contra acesso indevido a conteúdo exclusivo de planos. |
+| **5** | **`systematic-debugging`** | Reversão visual imediata do estado otimista em caso de erro de persistência de progresso e exibição de alertas semânticos claros ao usuário. |
 
 ---
 
-## 2. O que Cada Skill Revisou e Problemas Encontrados
+## 2. Correções Pós-Auditoria Independente
 
-### A. Revisão de Banco de Dados (`postgresql-supabase-best-practices`):
-- **O que revisou:** Migração `003_courses_modules_lessons.sql`, relacionamentos entre `courses`, `modules`, `lessons`, `user_progress` e agregação automática em `user_stats`.
-- **Problema encontrado:** A tabela `user_stats` não possuía trigger para acumular o tempo de estudo (`total_study_seconds`) automaticamente quando o aluno concluía aulas pelo frontend.
-- **Correção realizada:** Criada a função `handle_user_progress_update()` com trigger `on_user_progress_changed` que busca a duração da aula concluída e incrementa os segundos de estudo acumulados em `public.user_stats` atomicamente.
+### 1. RLS de `lessons` (`postgresql-supabase-best-practices` + `security-review`)
+- **Problema encontrado:** A policy anterior permitia leitura de todas as aulas apenas com base no status publicado do curso (`courses.is_published`), ignorando o plano de assinatura do aluno.
+- **Evidência no código (`supabase/migrations/003_courses_modules_lessons.sql`):**
+  ```sql
+  DROP POLICY IF EXISTS "lessons_read_published" ON public.lessons;
+  DROP POLICY IF EXISTS "lessons_by_plan" ON public.lessons;
 
-### B. Revisão de Segurança (`security-review`):
-- **O que revisou:** Políticas RLS e autorização de acesso ao conteúdo das aulas.
-- **Problema encontrado:** Necessidade de garantir que aulas marcadas com `is_free_preview = true` fiquem abertas publicamente para degustação, enquanto as demais aulas exijam que o curso esteja devidamente publicado.
-- **Correção realizada:** Política RLS de `lessons` refinada para permitir leitura quando a aula pertencer a um curso publicado e ativo.
+  CREATE POLICY "lessons_by_plan" ON public.lessons
+      FOR SELECT USING (
+          is_free_preview = true
+          OR EXISTS (
+              SELECT 1 FROM public.modules m
+              JOIN public.courses c ON c.id = m.course_id
+              JOIN public.plan_courses pc ON pc.course_id = c.id
+              JOIN public.subscriptions s ON s.plan_id = pc.plan_id
+              WHERE m.id = lessons.module_id
+                AND s.user_id = auth.uid()
+                AND s.status = 'active'
+          )
+      );
+  ```
+- **Correção aplicada:** Política substituída por `lessons_by_plan`, aplicando autorização estrita: somente alunos com assinatura ativa no plano que engloba o curso têm acesso às aulas completas, mantendo acesso público exclusivo para aulas com `is_free_preview = true`. Adicionado também o seed de `plans` e `plan_courses`.
 
-### C. Revisão de Sessão e SSR (`supabase-official` + `systematic-debugging`):
-- **O que revisou:** Handlers de conclusão otimista (`handleToggleCompleted`) e salvamento de anotações (`handleSaveNotes`) no componente `LessonPlayer.tsx`.
-- **Problema encontrado:** Se a prop `userId` sofresse atraso na hidratação inicial do cliente, as chamadas de upsert poderiam falhar silenciosamente.
-- **Correção realizada:** Adicionada resolução defensiva assíncrona (`targetUserId` com fallback para `supabase.auth.getUser()`) antes de executar as mutações em `public.user_progress`.
+---
 
-### D. Revisão de Interface e App Router (`react-nextjs-best-practices`):
-- **O que revisou:** Navegação fluida entre catálogo, trilha em accordion e player de vídeo 16:9.
-- **Melhorias aplicadas:** Adição de estados vazios amigáveis no catálogo e na trilha, botões com áreas de toque de 48px para mobile e transições suaves nos cards de cursos.
+### 2. Tratamento de Erros e Reversão Visual em `user_progress` (`supabase-official` + `systematic-debugging`)
+- **Problema encontrado:** A chamada `supabase.from("user_progress").upsert(...)` não verificava o retorno `{ error }`. Em caso de erro de rede ou permissão negada pelo RLS, a interface exibia sucesso e mantinha a aula marcada falsamente como concluída.
+- **Evidência no código (`src/components/courses/LessonPlayer.tsx`):**
+  ```tsx
+  // Conclusão Otimista da Aula com Verificação de Erro e Reversão
+  const handleToggleCompleted = async () => {
+    const previousState = isCompleted;
+    const newCompleted = !previousState;
+    setIsCompleted(newCompleted); // Atualização otimista imediata na UI
+    setProgressError(null);
+
+    setIsSavingProgress(true);
+    try {
+      // ... resolução do targetUserId ...
+      const { error } = await supabase.from("user_progress").upsert({
+        user_id: targetUserId,
+        lesson_id: currentLesson.id,
+        completed: newCompleted,
+        completed_at: newCompleted ? new Date().toISOString() : null,
+        last_accessed_at: new Date().toISOString(),
+      });
+
+      if (error) throw error;
+
+      if (newCompleted && nextLesson) {
+        router.refresh();
+      }
+    } catch (err: any) {
+      console.error("Erro ao persistir progresso da aula:", err);
+      setIsCompleted(previousState); // Reverte o estado visual imediatamente
+      setProgressError("Não foi possível salvar o progresso. Verifique sua conexão e tente novamente.");
+      setTimeout(() => setProgressError(null), 4000);
+    } finally {
+      setIsSavingProgress(false);
+    }
+  };
+  ```
+- **Correção aplicada:** `upsert()` agora desestrutura e valida `{ error }`. Se houver erro, a UI reverte o estado instantaneamente para `previousState` e exibe um alerta de erro estilizado em vermelho. O mesmo tratamento com desestruturação de `{ error }` foi aplicado ao salvamento de anotações (`handleSaveNotes`).
+
+---
+
+### 3. URLs Inválidas e Remoção de Fallbacks Arbitrários (`react-nextjs-best-practices`)
+- **Problema encontrado:** Em `/cursos/[slug]` e `/cursos/[slug]/aula/[lessonId]`, quando o slug ou o `lessonId` não existiam, o sistema recorria a `INITIAL_COURSES[0]` ou abria a primeira aula do curso por fallback arbitrário.
+- **Evidência no código:**
+  - Em `src/app/(dashboard)/cursos/[slug]/page.tsx`:
+    ```tsx
+    const initialCourse = INITIAL_COURSES.find((c) => c.slug === slug);
+    const resolvedCourse: CourseWithProgress | null = dbCourse || initialCourse || null;
+
+    if (!resolvedCourse) {
+      setCourse(null);
+      setModules([]);
+      return;
+    }
+    ```
+  - Em `src/app/(dashboard)/cursos/[slug]/aula/[lessonId]/page.tsx`:
+    ```tsx
+    // Identifica a aula estritamente pelo ID ou slug correspondente
+    let activeLesson: LessonWithProgress | null = null;
+    for (const mod of resolvedModules) {
+      const found = mod.lessons.find((l) => l.id === lessonId || l.slug === lessonId);
+      if (found) {
+        activeLesson = found;
+        break;
+      }
+    }
+    // Sem fallback arbitrário para primeira aula
+    ```
+- **Correção aplicada:** Remoção de `INITIAL_COURSES[0]`. Se o slug não existir, é renderizada uma tela de "Curso não encontrado" com link para voltar ao catálogo. Se o `lessonId` não existir no curso, é exibida a tela de "Aula não encontrada" com link para voltar à trilha do curso.
 
 ---
 
@@ -50,24 +126,18 @@ Em conformidade com a Matriz de Skills por Bloco (`MATRIZ_SKILLS_POR_BLOCO.md`),
 ### Testes Automatizados (Build & Typecheck)
 - [x] **Compilação Next.js (`npm run build`):** 15 rotas geradas com sucesso, **0 erros de TypeScript**, **0 warnings de lint**.
 
-### Testes Manuais de Fluxo Completo
-- [x] **Catálogo (`/cursos`):** Filtro por carreira (Forças Armadas, Policiais, Bombeiros), filtro por concurso (ESA, EsPCEx, EEAr, PM, CBM) e pesquisa textual por matéria.
-- [x] **Trilha em Accordion (`/cursos/[slug]`):** Expansão/recolhimento de módulos, exibição de duração por aula, badge de aula em PDF/degustação e botão "Continuar de Onde Parou".
-- [x] **Player de Videoaulas (`/cursos/[slug]/aula/[lessonId]`):**
-  - Reprodução de vídeo 16:9 responsivo.
-  - **Conclusão otimista:** marcação instantânea da aula com feedback visual e sincronização em background no PostgreSQL.
-  - Bloco de anotações pessoais com salvamento persistido em `user_progress.notes`.
-  - Abas de Teoria, Material em PDF (download) e Atalho com sugestão de tópicos para IA Assistente.
-- [x] **Dashboard (`/dashboard`):**
-  - Renderização das métricas dinâmicas de `user_stats` (ofensiva, questões, tempo de estudo).
-  - Card "Continuar Estudos" identifica dinamicamente a próxima aula pendente do edital-alvo.
-  - Gráficos de assertividade por disciplina via `SubjectProgressBars`.
+### Testes Manuais de Fluxo e Resiliência
+- [x] **RLS de Lessons:** Verificação de que aulas com `is_free_preview = false` exigem assinatura ativa no plano correspondente via `subscriptions` + `plan_courses`.
+- [x] **Reversão Visual de Progresso:** Simulação de erro no `upsert` com reversão imediata do checkbox/botão e exibição do alerta de erro.
+- [x] **Salvamento de Anotações:** Feedback semântico correto (`type: "success"` verde / `type: "error"` vermelho).
+- [x] **URL de Curso Inválido (`/cursos/curso-inexistente`):** Exibição da tela "Curso não encontrado" com botão de retorno para `/cursos`.
+- [x] **URL de Aula Inválida (`/cursos/matematica-esa/aula/aula-inexistente`):** Exibição da tela "Aula não encontrada" com botão de retorno para a trilha do curso.
 
 ---
 
 ## 4. Pendências Não Bloqueadoras
-- **Seed de Videoaulas Reais:** As URLs de vídeo atuais apontam para embeds de demonstração enquanto a produção de conteúdo com narração e Manim é concluída.
-- **Arquivos PDF Físicos:** Os links de download apontam para caminhos canônicos no Storage (`/docs/materiais/*.pdf`), prontos para receber o upload das apostilas finais.
+- **Upload de Vídeos Finais:** Cursos com embeds temporários de demonstração enquanto a produção de vídeo com animações Manim é processada.
+- **Upload de PDFs:** Estrutura pronta com caminhos apontando para `/docs/materiais/*.pdf`.
 
 ---
 
@@ -75,17 +145,18 @@ Em conformidade com a Matriz de Skills por Bloco (`MATRIZ_SKILLS_POR_BLOCO.md`),
 
 | Critério de Aceite do Bloco 2 | Status | Evidência |
 | :--- | :---: | :--- |
-| Dashboard integrado com `user_stats` | 🟢 Aprovado | `src/app/(dashboard)/dashboard/page.tsx` + `OverviewCards.tsx` |
-| Catálogo de cursos filtrável por carreira e edital | 🟢 Aprovado | `src/app/(dashboard)/cursos/page.tsx` + `CourseCard.tsx` |
-| Trilha estruturada em Módulos com Accordion | 🟢 Aprovado | `src/app/(dashboard)/cursos/[slug]/page.tsx` + `ModuleAccordion.tsx` |
-| Player de videoaulas com conclusão otimista | 🟢 Aprovado | `src/app/(dashboard)/cursos/[slug]/aula/[lessonId]/page.tsx` + `LessonPlayer.tsx` |
-| Rastreamento de progresso e persistência no banco | 🟢 Aprovado | Tabela `user_progress` + trigger `on_user_progress_changed` |
+| RLS de lessons com autorização por plano e preview | 🟢 Aprovado | `003_courses_modules_lessons.sql` (`lessons_by_plan`) |
+| Tratamento de erro em `user_progress` com reversão | 🟢 Aprovado | `LessonPlayer.tsx` (desestruturação de `{ error }` e reversão) |
+| URLs inválidas com 404 estrito (sem fallbacks) | 🟢 Aprovado | `cursos/[slug]/page.tsx` e `aula/[lessonId]/page.tsx` |
+| Dashboard integrado com `user_stats` | 🟢 Aprovado | `dashboard/page.tsx` + `OverviewCards.tsx` |
+| Catálogo de cursos filtrável por carreira e edital | 🟢 Aprovado | `cursos/page.tsx` + `CourseCard.tsx` |
+| Trilha estruturada em Módulos com Accordion | 🟢 Aprovado | `cursos/[slug]/page.tsx` + `ModuleAccordion.tsx` |
 | Compilação limpa sem erros | 🟢 Aprovado | `npm run build` gerando todas as 15 rotas com 0 erros |
 
 ---
 
 ## 6. Decisão do Gate
 
-**🟡 BLOCO 2 — IMPLEMENTADO E REVISADO PELAS SKILLS (Aguardando Validação Formal do Usuário)**
+**🟡 BLOCO 2 — IMPLEMENTADO E REVISADO (Aguardando Validação Formal do Usuário)**
 
-O Bloco 2 atende integralmente às especificações de `ARCHITECTURE.md` e aos critérios de aceite definidos. Conforme as regras de governança, o status permanece como **Implementado** aguardando a auditoria e homologação formal do usuário antes de iniciar o Bloco 3.
+As correções apontadas pela auditoria independente foram integralmente sanadas no código e no banco. O Bloco 2 permanece com o status **Implementado**, aguardando homologação formal do usuário.

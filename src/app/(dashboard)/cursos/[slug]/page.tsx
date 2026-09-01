@@ -48,9 +48,15 @@ export default function CursoDetalhesPage() {
           .eq("slug", slug)
           .maybeSingle();
 
-        // Encontra curso nos dados iniciais como fallback
+        // Encontra curso nos dados iniciais como fallback apenas se coincidir o slug exato
         const initialCourse = INITIAL_COURSES.find((c) => c.slug === slug);
-        const resolvedCourse: CourseWithProgress = dbCourse || initialCourse || INITIAL_COURSES[0];
+        const resolvedCourse: CourseWithProgress | null = dbCourse || initialCourse || null;
+
+        if (!resolvedCourse) {
+          setCourse(null);
+          setModules([]);
+          return;
+        }
 
         // 2. Busca módulos e aulas do curso
         const { data: dbModules } = await supabase
@@ -133,17 +139,20 @@ export default function CursoDetalhesPage() {
 
   if (!course) {
     return (
-      <div className="p-12 text-center rounded-3xl bg-[#0F172A] border border-gray-800 space-y-4">
-        <h2 className="text-lg font-bold text-white">Curso não encontrado</h2>
-        <p className="text-xs text-gray-400">
-          A trilha solicitada não foi localizada ou não está publicada.
+      <div className="p-12 text-center rounded-3xl bg-[#0F172A] border border-gray-800 space-y-4 max-w-lg mx-auto mt-12 animate-in fade-in">
+        <div className="w-12 h-12 rounded-2xl bg-gray-900 border border-gray-800 text-amber-400 flex items-center justify-center mx-auto">
+          <BookOpen className="w-6 h-6" />
+        </div>
+        <h2 className="text-xl font-bold text-white">Curso não encontrado</h2>
+        <p className="text-xs text-gray-400 leading-relaxed">
+          A trilha <strong className="text-amber-400">&ldquo;{slug}&rdquo;</strong> não foi localizada ou foi desativada.
         </p>
         <Link
           href="/cursos"
-          className="inline-flex items-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 text-gray-950 font-bold text-xs hover:brightness-105 transition"
+          className="inline-flex items-center gap-2 py-2.5 px-5 rounded-xl bg-amber-500 text-gray-950 font-bold text-xs hover:brightness-105 transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Voltar ao Catálogo</span>
+          <span>Voltar ao Catálogo de Cursos</span>
         </Link>
       </div>
     );

@@ -49,7 +49,11 @@ export function LessonPlayer({
   const [activeTab, setActiveTab] = useState<"theory" | "material" | "notes" | "ai">("theory");
   const [notes, setNotes] = useState(currentLesson.progress?.notes || "");
   const [isSavingNotes, setIsSavingNotes] = useState(false);
-  const [notesSavedStatus, setNotesSavedStatus] = useState<string | null>(null);
+  const [notesSavedStatus, setNotesSavedStatus] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [progressError, setProgressError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // Mapeia todas as aulas de forma linear para navegação anterior/próxima
@@ -68,12 +72,16 @@ export function LessonPlayer({
   useEffect(() => {
     setIsCompleted(Boolean(currentLesson.is_completed || currentLesson.progress?.completed));
     setNotes(currentLesson.progress?.notes || "");
+    setProgressError(null);
+    setNotesSavedStatus(null);
   }, [currentLesson]);
 
-  // Conclusão Otimista da Aula
+  // Conclusão Otimista da Aula com Verificação de Erro e Reversão
   const handleToggleCompleted = async () => {
-    const newCompleted = !isCompleted;
+    const previousState = isCompleted;
+    const newCompleted = !previousState;
     setIsCompleted(newCompleted); // Atualização otimista imediata na UI
+    setProgressError(null);
 
     setIsSavingProgress(true);
     try {
@@ -85,31 +93,40 @@ export function LessonPlayer({
         targetUserId = authUser?.id || "";
       }
 
-      if (targetUserId) {
-        await supabase.from("user_progress").upsert({
-          user_id: targetUserId,
-          lesson_id: currentLesson.id,
-          completed: newCompleted,
-          completed_at: newCompleted ? new Date().toISOString() : null,
-          last_accessed_at: new Date().toISOString(),
-        });
+      if (!targetUserId) {
+        throw new Error("Usuário não autenticado.");
       }
 
-      // Se concluiu a aula e há uma próxima lição disponível, sugere avanço
+      const { error } = await supabase.from("user_progress").upsert({
+        user_id: targetUserId,
+        lesson_id: currentLesson.id,
+        completed: newCompleted,
+        completed_at: newCompleted ? new Date().toISOString() : null,
+        last_accessed_at: new Date().toISOString(),
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      // Se concluiu a aula e há uma próxima lição disponível, atualiza cache
       if (newCompleted && nextLesson) {
         router.refresh();
       }
-    } catch (err) {
-      console.error("Erro ao salvar progresso da aula:", err);
-      setIsCompleted(!newCompleted); // Reverte em caso de erro
+    } catch (err: any) {
+      console.error("Erro ao persistir progresso da aula:", err);
+      setIsCompleted(previousState); // Reverte o estado visual imediatamente
+      setProgressError("Não foi possível salvar o progresso. Verifique sua conexão e tente novamente.");
+      setTimeout(() => setProgressError(null), 4000);
     } finally {
       setIsSavingProgress(false);
     }
   };
 
-  // Salvamento de Anotações Pessoais
+  // Salvamento de Anotações Pessoais com Verificação de Erro
   const handleSaveNotes = async () => {
     setIsSavingNotes(true);
+    setNotesSavedStatus(null);
     try {
       let targetUserId = userId;
       if (!targetUserId) {
@@ -119,19 +136,33 @@ export function LessonPlayer({
         targetUserId = authUser?.id || "";
       }
 
-      if (targetUserId) {
-        await supabase.from("user_progress").upsert({
-          user_id: targetUserId,
-          lesson_id: currentLesson.id,
-          notes: notes,
-          last_accessed_at: new Date().toISOString(),
-        });
-        setNotesSavedStatus("Anotações salvas com sucesso!");
-        setTimeout(() => setNotesSavedStatus(null), 3000);
+      if (!targetUserId) {
+        throw new Error("Usuário não autenticado.");
       }
-    } catch (err) {
+
+      const { error } = await supabase.from("user_progress").upsert({
+        user_id: targetUserId,
+        lesson_id: currentLesson.id,
+        notes: notes,
+        last_accessed_at: new Date().toISOString(),
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      setNotesSavedStatus({
+        type: "success",
+        message: "Anotações salvas com sucesso!",
+      });
+      setTimeout(() => setNotesSavedStatus(null), 3000);
+    } catch (err: any) {
       console.error("Erro ao salvar anotações:", err);
-      setNotesSavedStatus("Erro ao salvar anotações.");
+      setNotesSavedStatus({
+        type: "error",
+        message: "Erro ao salvar anotações. Verifique sua conexão.",
+      });
+      setTimeout(() => setNotesSavedStatus(null), 4000);
     } finally {
       setIsSavingNotes(false);
     }
@@ -234,6 +265,13 @@ export function LessonPlayer({
             )}
           </div>
         </div>
+
+        {/* Alerta de Erro de Progresso */}
+        {progressError && (
+          <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs font-medium animate-in fade-in">
+            {progressError}
+          </div>
+        )}
 
         {/* Abas Inferiores: Teoria / Material PDF / Anotações / IA */}
         <div className="rounded-3xl bg-[#0F172A] border border-gray-800 overflow-hidden shadow-lg">
@@ -349,8 +387,14 @@ export function LessonPlayer({
                     Suas anotações pessoais são salvas no seu perfil e ficam disponíveis para revisão.
                   </span>
                   {notesSavedStatus && (
-                    <span className="text-xs font-semibold text-emerald-400 animate-in fade-in">
-                      {notesSavedStatus}
+                    <span
+                      className={`text-xs font-semibold animate-in fade-in ${
+                        notesSavedStatus.type === "success"
+                          ? "text-emerald-400"
+                          : "text-red-400"
+                      }`}
+                    >
+                      {notesSavedStatus.message}
                     </span>
                   )}
                 </div>
