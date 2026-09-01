@@ -21,6 +21,17 @@ export function formatDuration(seconds: number) {
   return `${mins}m ${remainingSecs}s`;
 }
 
+export function formatDate(dateString?: string | null): string {
+  if (!dateString) return "";
+  const d = new Date(dateString);
+  if (isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(d);
+}
+
 export function formatStudyTime(seconds: number): string {
   if (!seconds || seconds <= 0) return "0 min";
   const hours = Math.floor(seconds / 3600);

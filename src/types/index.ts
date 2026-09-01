@@ -263,3 +263,110 @@ export interface NavItem {
   href: string;
   badge?: string;
 }
+
+// ==========================================
+// TIPOS DO BLOCO 4: OFICINA DE REDAÇÃO
+// ==========================================
+
+export type EssayStatus = 'draft' | 'pending' | 'evaluated' | 'rejected';
+
+export interface MotivatingText {
+  title: string;
+  content: string;
+  source?: string;
+}
+
+export interface EssayTheme {
+  id: string;
+  title: string;
+  target_exam: TargetExamId | 'GERAL';
+  category: string;
+  motivating_texts: MotivatingText[];
+  min_lines: number;
+  max_lines: number;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface EssayScores {
+  c1: number; // Adequação ao Tema e Gênero (0.0 a 2.0)
+  c2: number; // Norma Culta (0.0 a 2.0)
+  c3: number; // Estrutura e Coesão (0.0 a 2.0)
+  c4: number; // Argumentação (0.0 a 2.0)
+  c5: number; // Conclusão e Fechamento (0.0 a 2.0)
+}
+
+export interface ParagraphAnalysis {
+  paragraph_number: number;
+  status: 'good' | 'warning' | 'error';
+  comment: string;
+}
+
+export interface RewriteSuggestion {
+  original: string;
+  suggested: string;
+  reason?: string;
+}
+
+export interface EssayFeedbackDetailed {
+  summary: string;
+  strengths: string[];
+  weaknesses: string[];
+  paragraph_analysis: ParagraphAnalysis[];
+  rewrite_suggestions: RewriteSuggestion[];
+}
+
+export interface Essay {
+  id: string;
+  user_id: string;
+  theme_id: string | null;
+  theme_title: string;
+  target_exam: string;
+  content: string;
+  line_count: number;
+  status: EssayStatus;
+  scores?: EssayScores | null;
+  final_score?: number | null; // 0.00 a 10.00
+  feedback_detailed?: EssayFeedbackDetailed | null;
+  rejection_reason?: string | null;
+  submitted_at?: string | null;
+  evaluated_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// ==========================================
+// TIPOS DO BLOCO 4: IA ASSISTENTE DE ESTUDOS
+// ==========================================
+
+export type AIContextType = 'general' | 'lesson' | 'exam_review' | 'essay_tip';
+
+export interface AIConversation {
+  id: string;
+  user_id: string;
+  title: string;
+  context_type: AIContextType;
+  context_id?: string | null;
+  target_exam: string;
+  created_at: string;
+  updated_at: string;
+  messages?: AIMessage[];
+}
+
+export interface AIMessage {
+  id: string;
+  conversation_id: string;
+  sender: 'user' | 'assistant';
+  content: string;
+  tokens_used: number;
+  created_at: string;
+}
+
+export interface AIChatContext {
+  contextType: AIContextType;
+  targetExam?: string;
+  subject?: string;
+  topic?: string;
+  lessonTitle?: string;
+  questionStatement?: string;
+}
