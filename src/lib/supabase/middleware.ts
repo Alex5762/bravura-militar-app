@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { getSafeRedirectUrl } from '@/lib/utils';
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({
@@ -83,8 +84,11 @@ export async function updateSession(request: NextRequest) {
 
   // Redireciona usuário logado tentando acessar páginas públicas de auth
   if (user && isAuthRoute) {
+    const rawRedirect = request.nextUrl.searchParams.get('redirectTo');
+    const safeRedirect = getSafeRedirectUrl(rawRedirect, '/dashboard');
     const url = request.nextUrl.clone();
-    url.pathname = '/dashboard';
+    url.pathname = safeRedirect;
+    url.search = '';
     return NextResponse.redirect(url);
   }
 

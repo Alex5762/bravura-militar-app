@@ -21,45 +21,85 @@ export default function DashboardLayout({
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    // Carregar preferência salva de concurso-alvo
-    const savedExam = localStorage.getItem("bravura_target_exam") as TargetExamId | null;
-    if (savedExam) {
-      setTargetExam(savedExam);
-    } else {
-      // Abre modal de onboarding se for primeira vez
-      setTargetExamModalOpen(true);
-    }
-
-    // Carregar estado do sidebar
+    // Carregar estado salvo do sidebar
     const savedSidebar = localStorage.getItem("bravura_sidebar_collapsed");
     if (savedSidebar !== null) {
       setSidebarCollapsed(savedSidebar === "true");
     }
 
-    // Buscar dados do usuário logado
-    const fetchUser = async () => {
+    // Carregar preferência local em cache (fallback otimista)
+    const localExam = localStorage.getItem("bravura_target_exam") as TargetExamId | null;
+    if (localExam) {
+      setTargetExam(localExam);
+    }
+
+    // Buscar dados do usuário logado e registro em public.users
+    const fetchUserAndProfile = async () => {
       try {
         const {
-          data: { user },
+          data: { user: authUser },
         } = await supabase.auth.getUser();
 
-        if (user) {
+        if (authUser) {
+          // Busca o perfil público persistido no banco
+          const { data: dbProfile } = await supabase
+            .from("users")
+            .select("id, name, email, phone, avatar_url, role, target_exam")
+            .eq("id", authUser.id)
+            .maybeSingle();
+
+          const resolvedName =
+            dbProfile?.name ||
+            authUser.user_metadata?.name ||
+            authUser.email?.split("@")[0] ||
+            "Aluno";
+
+          const resolvedExam =
+            (dbProfile?.target_exam as TargetExamId) ||
+            (authUser.user_metadata?.target_exam as TargetExamId) ||
+            localExam;
+
+          if (resolvedExam) {
+            setTargetExam(resolvedExam);
+            localStorage.setItem("bravura_target_exam", resolvedExam);
+          } else {
+            // Primeiro acesso sem concurso-alvo: abre onboarding
+            setTargetExamModalOpen(true);
+          }
+
           setUserProfile({
-            id: user.id,
-            email: user.email || "",
-            name: user.user_metadata?.name || user.email?.split("@")[0] || "Aluno",
-            role: "student",
-            target_exam: savedExam || undefined,
+            id: authUser.id,
+            email: authUser.email || "",
+            name: resolvedName,
+            role: dbProfile?.role || "student",
+            target_exam: resolvedExam || undefined,
+            avatar_url: dbProfile?.avatar_url,
           });
+
+          // Se o perfil em public.users ainda não tiver sido sincronizado, garante a inserção
+          if (!dbProfile) {
+            await supabase.from("users").upsert({
+              id: authUser.id,
+              name: resolvedName,
+              email: authUser.email || "",
+              role: "student",
+              target_exam: resolvedExam || "ESA",
+            });
+          }
+        } else {
+          // Se não há usuário autenticado e não há cache local, solicita onboarding
+          if (!localExam) {
+            setTargetExamModalOpen(true);
+          }
         }
       } catch (err) {
-        console.error("Erro ao carregar usuário:", err);
+        console.error("Erro ao sincronizar perfil do usuário:", err);
       } finally {
         setIsLoaded(true);
       }
     };
 
-    fetchUser();
+    fetchUserAndProfile();
   }, []);
 
   const handleToggleSidebar = () => {
@@ -68,10 +108,24 @@ export default function DashboardLayout({
     localStorage.setItem("bravura_sidebar_collapsed", String(newState));
   };
 
-  const handleSelectExam = (examId: TargetExamId) => {
+  const handleSelectExam = async (examId: TargetExamId) => {
     setTargetExam(examId);
     localStorage.setItem("bravura_target_exam", examId);
     setTargetExamModalOpen(false);
+
+    // Persistência real no banco de dados
+    if (userProfile?.id) {
+      setUserProfile((prev) => (prev ? { ...prev, target_exam: examId } : null));
+
+      try {
+        await supabase
+          .from("users")
+          .update({ target_exam: examId })
+          .eq("id", userProfile.id);
+      } catch (err) {
+        console.error("Erro ao persistir target_exam no banco:", err);
+      }
+    }
   };
 
   return (

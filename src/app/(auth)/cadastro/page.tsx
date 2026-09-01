@@ -66,6 +66,7 @@ export default function CadastroPage() {
         options: {
           data: {
             name: name.trim(),
+            target_exam: "ESA",
           },
         },
       });
@@ -81,6 +82,19 @@ export default function CadastroPage() {
 
       // Se a conta foi criada
       if (data.user) {
+        // Garante sincronização imediata no perfil público (public.users)
+        try {
+          await supabase.from("users").upsert({
+            id: data.user.id,
+            name: name.trim(),
+            email: email.trim(),
+            role: "student",
+            target_exam: "ESA",
+          });
+        } catch (syncErr) {
+          // Ignora se já inserido pelo trigger
+        }
+
         // Se houver sessão imediata (e-mail sem confirmação estrita)
         if (data.session) {
           router.push("/dashboard");

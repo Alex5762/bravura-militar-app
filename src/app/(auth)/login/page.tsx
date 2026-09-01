@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { getSafeRedirectUrl } from "@/lib/utils";
 import {
   Mail,
   Lock,
@@ -19,7 +20,8 @@ import {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirectTo") || "/dashboard";
+  const rawRedirectTo = searchParams.get("redirectTo");
+  const redirectTo = getSafeRedirectUrl(rawRedirectTo, "/dashboard");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

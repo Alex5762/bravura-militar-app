@@ -35,12 +35,27 @@ export default function PerfilPage() {
       } = await supabase.auth.getUser();
 
       if (authUser) {
+        const { data: dbProfile } = await supabase
+          .from("users")
+          .select("name, target_exam, role, avatar_url")
+          .eq("id", authUser.id)
+          .maybeSingle();
+
+        const resolvedExam =
+          (dbProfile?.target_exam as TargetExamId) ||
+          (authUser.user_metadata?.target_exam as TargetExamId) ||
+          savedExam ||
+          "ESA";
+
+        setTargetExam(resolvedExam);
+
         setUser({
           id: authUser.id,
           email: authUser.email || "",
-          name: authUser.user_metadata?.name || authUser.email?.split("@")[0] || "Aluno",
-          role: "student",
-          target_exam: savedExam || undefined,
+          name: dbProfile?.name || authUser.user_metadata?.name || authUser.email?.split("@")[0] || "Aluno",
+          role: dbProfile?.role || "student",
+          target_exam: resolvedExam,
+          avatar_url: dbProfile?.avatar_url,
         });
       }
     };

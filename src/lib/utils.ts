@@ -26,6 +26,47 @@ export function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/**
+ * Validação rigorosa de URLs de redirecionamento para prevenir Open Redirect.
+ * Permite apenas caminhos relativos internos autorizados no ecossistema da plataforma.
+ */
+export function getSafeRedirectUrl(
+  target: string | null | undefined,
+  fallback: string = "/dashboard"
+): string {
+  if (!target || typeof target !== "string") return fallback;
+
+  const trimmed = target.trim();
+
+  // Rejeita tentativas com protocolo, barras duplas ou backslashes
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("://") ||
+    trimmed.includes("\\")
+  ) {
+    return fallback;
+  }
+
+  // Lista de prefixos internos autorizados
+  const allowedPrefixes = [
+    "/dashboard",
+    "/cursos",
+    "/provas",
+    "/ia",
+    "/redacao",
+    "/taf",
+    "/desempenho",
+    "/perfil",
+  ];
+
+  const isAllowed = allowedPrefixes.some(
+    (prefix) => trimmed === prefix || trimmed.startsWith(`${prefix}/`)
+  );
+
+  return isAllowed ? trimmed : fallback;
+}
+
 export interface PasswordStrength {
   score: number; // 0 to 4
   label: 'Muito Fraca' | 'Fraca' | 'Média' | 'Forte' | 'Excelente';
