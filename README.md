@@ -261,7 +261,9 @@ Os valores e escopos permanecem sujeitos à validação comercial antes do lanç
 
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — arquitetura técnica completa;
 - [`PLANO_EXECUTIVO_BRAVURA_MILITAR.md`](./PLANO_EXECUTIVO_BRAVURA_MILITAR.md) — plano diretor, produto, pedagogia e roadmap;
-- [`PLANO_EXECUTIVO_BRAVURA_MILITAR.pdf`](./PLANO_EXECUTIVO_BRAVURA_MILITAR.pdf) — versão PDF do plano executivo.
+- [`PLANO_EXECUTIVO_BRAVURA_MILITAR.pdf`](./PLANO_EXECUTIVO_BRAVURA_MILITAR.pdf) — versão PDF do plano executivo;
+- [`docs/AGENT_SKILLS.md`](./docs/AGENT_SKILLS.md) — inventário de Agent Skills homologadas;
+- [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md) — governança e regras de execução.
 
 ---
 

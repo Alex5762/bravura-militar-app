@@ -14,6 +14,7 @@ Cada tipo de informação deve possuir uma fonte principal:
 - `ARCHITECTURE.md` → arquitetura técnica e decisões estruturais;
 - `PLANO_EXECUTIVO_BRAVURA_MILITAR.md` → visão do produto, estratégia, pedagogia e plano diretor;
 - `docs/GOVERNANCA.md` → regras de execução e documentação;
+- `docs/AGENT_SKILLS.md` → inventário e homologação de Agent Skills oficiais;
 - `docs/` → decisões, validações e registros específicos;
 - código → implementação real do sistema.
 
