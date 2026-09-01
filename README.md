@@ -135,7 +135,7 @@ Inclui:
 - Conclusão otimista de aulas;
 - Rastreamento de progresso.
 
-**Status:** 🟡 Implementado (aguardando validação formal)
+**Status:** 🟢 Validado
 
 ---
 
@@ -269,8 +269,8 @@ Os valores e escopos permanecem sujeitos à validação comercial antes do lanç
 
 ## 🚧 Status geral
 
-**Fase:** Bloco 1 Validado → Bloco 2 Implementado (Hub Principal, Cursos & Player)
+**Fase:** Bloco 1 e Bloco 2 Validados 🟢 → Início do Bloco 3 (Simulados, Caderno de Erros & Flashcards)
 
-**Próximo marco:** Validação formal do Bloco 2 e início do Bloco 3 (Simulados, Caderno de Erros & Flashcards)
+**Próximo marco:** Implementação do Bloco 3 (Simulados, Caderno de Erros & Flashcards) com base na Matriz de Agent Skills
 
 > O README deve acompanhar o estado real do projeto. Ao concluir e validar cada bloco, este documento deve ser atualizado com o status correspondente e os principais marcos alcançados.

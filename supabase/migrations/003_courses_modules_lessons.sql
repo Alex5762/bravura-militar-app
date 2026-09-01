@@ -68,21 +68,27 @@ CREATE POLICY "modules_read_published" ON public.modules
         )
     );
 
--- Políticas de Aulas: autorização restrita por plano de assinatura ativo ou degustação gratuita (is_free_preview = true)
+-- Políticas de Aulas: autorização restrita exigindo curso publicado (c.is_published = true) e (degustação gratuita OU plano ativo)
 DROP POLICY IF EXISTS "lessons_read_published" ON public.lessons;
 DROP POLICY IF EXISTS "lessons_by_plan" ON public.lessons;
 
 CREATE POLICY "lessons_by_plan" ON public.lessons
     FOR SELECT USING (
-        is_free_preview = true
-        OR EXISTS (
+        EXISTS (
             SELECT 1 FROM public.modules m
             JOIN public.courses c ON c.id = m.course_id
-            JOIN public.plan_courses pc ON pc.course_id = c.id
-            JOIN public.subscriptions s ON s.plan_id = pc.plan_id
             WHERE m.id = lessons.module_id
-              AND s.user_id = auth.uid()
-              AND s.status = 'active'
+              AND c.is_published = true
+              AND (
+                  lessons.is_free_preview = true
+                  OR EXISTS (
+                      SELECT 1 FROM public.plan_courses pc
+                      JOIN public.subscriptions s ON s.plan_id = pc.plan_id
+                      WHERE pc.course_id = c.id
+                        AND s.user_id = auth.uid()
+                        AND s.status = 'active'
+                  )
+              )
         )
     );
 
