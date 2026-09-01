@@ -28,63 +28,56 @@ export default function ResultadoSimuladoPage() {
           data: { user },
         } = await supabase.auth.getUser();
 
-        // 1. Tenta recuperar snapshot do sessionStorage para renderização imediata
-        const storedResult = sessionStorage.getItem(`exam_result_${sessionId}`);
-        if (storedResult) {
-          const parsed = JSON.parse(storedResult);
-          setSession(parsed.session);
-          setQuestions(parsed.questions);
-          setAnswers(parsed.answers || {});
+        if (!user) {
+          setSession(null);
           setLoading(false);
           return;
         }
 
-        // 2. Se não estiver no cache da sessão, busca no banco
-        const { data: dbSession } = await supabase
+        // 1. Busca a sessão oficial finalizada no banco
+        const { data: dbSession, error: sessionError } = await supabase
           .from("exam_sessions")
           .select("*")
           .eq("id", sessionId)
           .maybeSingle();
 
-        if (!dbSession) {
+        if (sessionError || !dbSession) {
+          console.error("Sessão não encontrada:", sessionError);
           setSession(null);
+          setLoading(false);
           return;
         }
 
-        // Busca respostas registradas
-        const { data: dbAnswers } = await supabase
-          .from("exam_answers")
-          .select("*")
-          .eq("session_id", sessionId);
+        // 2. Busca questões com gabarito oficial e resoluções comentadas via RPC
+        const { data: reviewQuestions, error: rpcError } = await supabase.rpc(
+          "get_completed_exam_review_rpc",
+          { p_session_id: sessionId }
+        );
+
+        if (rpcError || !reviewQuestions || reviewQuestions.length === 0) {
+          console.error("Erro ao carregar gabarito oficial via RPC:", rpcError);
+          setSession(null);
+          setLoading(false);
+          return;
+        }
 
         const answersMap: Record<string, number> = {};
-        if (dbAnswers) {
-          dbAnswers.forEach((a: any) => {
-            answersMap[a.question_id] = a.selected_option;
-          });
-        }
-
-        // Busca questões
-        const { data: dbQuestions } = await supabase
-          .from("questions")
-          .select("*")
-          .limit(dbSession.total_questions || 10);
-
-        let resolvedQuestions: QuestionWithAnswer[] = [];
-        if (dbQuestions && dbQuestions.length > 0) {
-          resolvedQuestions = dbQuestions.map((q: any) => ({
+        const parsedQuestions: QuestionWithAnswer[] = reviewQuestions.map((q: any) => {
+          if (q.selected_option !== null && q.selected_option !== undefined) {
+            answersMap[q.id] = q.selected_option;
+          }
+          return {
             ...q,
             options: typeof q.options === "string" ? JSON.parse(q.options) : q.options,
-          }));
-        } else {
-          resolvedQuestions = INITIAL_QUESTIONS.slice(0, dbSession.total_questions || 10);
-        }
+          };
+        });
 
         setSession(dbSession);
-        setQuestions(resolvedQuestions);
+        setQuestions(parsedQuestions);
         setAnswers(answersMap);
       } catch (err) {
-        console.error("Erro ao carregar resultado do simulado:", err);
+        console.error("Erro inesperado ao carregar resultado oficial do simulado:", err);
+        setSession(null);
       } finally {
         setLoading(false);
       }

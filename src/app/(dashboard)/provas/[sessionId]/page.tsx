@@ -4,8 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { ExamSession, QuestionWithAnswer } from "@/types";
-import { INITIAL_QUESTIONS } from "@/lib/questions";
+import { ExamSession, ActiveExamQuestion } from "@/types";
 import { ExamSessionPlayer } from "@/components/exams/ExamSessionPlayer";
 import { ArrowLeft, Loader2, FileCheck2, AlertCircle } from "lucide-react";
 
@@ -16,7 +15,7 @@ export default function SimuladoAtivoPage() {
   const supabase = createClient();
 
   const [session, setSession] = useState<ExamSession | null>(null);
-  const [questions, setQuestions] = useState<QuestionWithAnswer[]>([]);
+  const [questions, setQuestions] = useState<ActiveExamQuestion[]>([]);
   const [initialAnswers, setInitialAnswers] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -29,104 +28,63 @@ export default function SimuladoAtivoPage() {
           data: { user },
         } = await supabase.auth.getUser();
 
-        // 1. Busca a sessão de prova no Supabase
-        const { data: dbSession } = await supabase
+        if (!user) {
+          router.push("/login");
+          return;
+        }
+
+        // 1. Busca a sessão oficial de prova no Supabase
+        const { data: dbSession, error: sessionError } = await supabase
           .from("exam_sessions")
           .select("*")
           .eq("id", sessionId)
           .maybeSingle();
 
-        let resolvedSession: ExamSession | null = dbSession || null;
-
-        // Se for sessão temporária salva no sessionStorage
-        if (!resolvedSession) {
-          const storedConfig = sessionStorage.getItem(`exam_config_${sessionId}`);
-          if (storedConfig) {
-            const parsed = JSON.parse(storedConfig);
-            resolvedSession = {
-              id: sessionId,
-              user_id: user?.id || "anonymous",
-              exam_type: "simulado",
-              target_exam: parsed.targetExam || "ESA",
-              filters: {
-                subjects: parsed.selectedSubjects,
-                difficulty: parsed.difficulty,
-                question_count: parsed.questionCount,
-              },
-              total_questions: parsed.questionCount || 10,
-              correct_count: 0,
-              time_limit_seconds: parsed.timeLimitSeconds || 1800,
-              time_spent_seconds: 0,
-              score_percentage: 0,
-              status: "in_progress",
-              started_at: new Date().toISOString(),
-            };
-          }
-        }
-
-        if (!resolvedSession) {
+        if (sessionError || !dbSession) {
+          console.error("Sessão não encontrada ou erro de autorização:", sessionError);
           setSession(null);
+          setLoading(false);
           return;
         }
 
-        // Se a prova já estiver finalizada, redireciona para o resultado
-        if (resolvedSession.status === "completed") {
+        // Se a prova já estiver finalizada, redireciona para o resultado oficial
+        if (dbSession.status === "completed") {
           router.push(`/provas/${sessionId}/resultado`);
           return;
         }
 
-        // 2. Busca questões compatíveis no Supabase
-        const recoveryIds = (resolvedSession.filters as any)?.recoveryQuestionIds;
-        let query = supabase.from("questions").select("*");
+        // 2. Busca questões sanitizadas via RPC server-side (sem gabarito e sem explicação)
+        const { data: rpcQuestions, error: rpcError } = await supabase.rpc(
+          "get_active_exam_questions_rpc",
+          { p_session_id: sessionId }
+        );
 
-        if (recoveryIds && Array.isArray(recoveryIds) && recoveryIds.length > 0) {
-          query = query.in("id", recoveryIds);
-        } else {
-          query = query.limit(resolvedSession.total_questions || 10);
+        if (rpcError || !rpcQuestions || rpcQuestions.length === 0) {
+          console.error("Erro ao carregar caderno sanitizado da prova:", rpcError);
+          setSession(null);
+          setLoading(false);
+          return;
         }
 
-        const { data: dbQuestions } = await query;
+        const resolvedQuestions: ActiveExamQuestion[] = rpcQuestions.map((q: any) => ({
+          ...q,
+          options: typeof q.options === "string" ? JSON.parse(q.options) : q.options,
+        }));
 
-        let resolvedQuestions: QuestionWithAnswer[] = [];
-        if (dbQuestions && dbQuestions.length > 0) {
-          resolvedQuestions = dbQuestions.map((q: any) => ({
-            ...q,
-            options: typeof q.options === "string" ? JSON.parse(q.options) : q.options,
-          }));
-        } else {
-          // Fallback para as questões iniciais
-          if (recoveryIds && Array.isArray(recoveryIds) && recoveryIds.length > 0) {
-            resolvedQuestions = INITIAL_QUESTIONS.filter((q) =>
-              recoveryIds.includes(q.id)
-            );
-          } else {
-            resolvedQuestions = INITIAL_QUESTIONS.slice(
-              0,
-              resolvedSession.total_questions || INITIAL_QUESTIONS.length
-            );
+        // 3. Monta mapa de respostas anteriores
+        const answersMap: Record<string, number> = {};
+        resolvedQuestions.forEach((q) => {
+          if (q.selected_option !== null && q.selected_option !== undefined) {
+            answersMap[q.id] = q.selected_option;
           }
-        }
+        });
 
-        // 3. Busca respostas já registradas nesta sessão
-        let answersMap: Record<string, number> = {};
-        if (user) {
-          const { data: dbAnswers } = await supabase
-            .from("exam_answers")
-            .select("question_id, selected_option")
-            .eq("session_id", sessionId);
-
-          if (dbAnswers) {
-            dbAnswers.forEach((a: any) => {
-              answersMap[a.question_id] = a.selected_option;
-            });
-          }
-        }
-
-        setSession(resolvedSession);
-        setQuestions(resolvedQuestions);
+        setSession(dbSession);
+        setQuestions(resolvedQuestions as any);
         setInitialAnswers(answersMap);
       } catch (err) {
-        console.error("Erro ao carregar sessão de simulado:", err);
+        console.error("Erro inesperado ao carregar sessão de simulado:", err);
+        setSession(null);
       } finally {
         setLoading(false);
       }

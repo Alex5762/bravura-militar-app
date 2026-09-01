@@ -73,18 +73,24 @@ export function FlashcardPlayer({ deck, userId }: FlashcardPlayerProps) {
 
         const nextSrs = calculateNextSrsReview(prevProgress, rating);
 
-        await supabase.from("user_flashcard_progress").upsert({
-          user_id: targetUserId,
-          card_id: currentCard.id,
-          interval_days: nextSrs.intervalDays,
-          ease_factor: nextSrs.easeFactor,
-          repetitions: nextSrs.repetitions,
-          next_review_at: nextSrs.nextReviewAt,
-          last_reviewed_at: new Date().toISOString(),
-        });
+        const { error: upsertErr } = await supabase
+          .from("user_flashcard_progress")
+          .upsert({
+            user_id: targetUserId,
+            card_id: currentCard.id,
+            interval_days: nextSrs.intervalDays,
+            ease_factor: nextSrs.easeFactor,
+            repetitions: nextSrs.repetitions,
+            next_review_at: nextSrs.nextReviewAt,
+            last_reviewed_at: new Date().toISOString(),
+          });
+
+        if (upsertErr) {
+          console.error("Erro ao persistir progresso do flashcard:", upsertErr);
+        }
       }
     } catch (err) {
-      console.error("Erro ao salvar progresso do flashcard:", err);
+      console.error("Erro inesperado ao salvar progresso do flashcard:", err);
     }
 
     // Próximo cartão

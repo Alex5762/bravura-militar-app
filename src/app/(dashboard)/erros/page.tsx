@@ -41,46 +41,17 @@ export default function CadernoErrosPage() {
               },
             }));
             setItems(mapped);
-            setLoading(false);
-            return;
+          } else {
+            setItems([]);
           }
+          setLoading(false);
+          return;
         }
 
-        // Dados de demonstração inicial se o aluno ainda não tiver errado nenhuma questão no banco
-        const sampleItems: ErrorNotebookItem[] = [
-          {
-            id: "err-sample-1",
-            user_id: user?.id || "demo-user",
-            question_id: INITIAL_QUESTIONS[0].id,
-            times_wrong: 2,
-            last_wrong_at: new Date().toISOString(),
-            resolved: false,
-            question: INITIAL_QUESTIONS[0],
-          },
-          {
-            id: "err-sample-2",
-            user_id: user?.id || "demo-user",
-            question_id: INITIAL_QUESTIONS[4].id,
-            times_wrong: 1,
-            last_wrong_at: new Date(Date.now() - 86400000).toISOString(),
-            resolved: false,
-            question: INITIAL_QUESTIONS[4],
-          },
-          {
-            id: "err-sample-3",
-            user_id: user?.id || "demo-user",
-            question_id: INITIAL_QUESTIONS[2].id,
-            times_wrong: 1,
-            last_wrong_at: new Date(Date.now() - 172800000).toISOString(),
-            resolved: true,
-            resolved_at: new Date().toISOString(),
-            question: INITIAL_QUESTIONS[2],
-          },
-        ];
-
-        setItems(sampleItems);
+        setItems([]);
       } catch (err) {
         console.error("Erro ao carregar caderno de erros:", err);
+        setItems([]);
       } finally {
         setLoading(false);
       }

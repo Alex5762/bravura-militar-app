@@ -70,57 +70,47 @@ export function ExamConfigurator({
         data: { user },
       } = await supabase.auth.getUser();
 
-      const timeLimitSeconds = enableTimer ? questionCount * 180 : 0; // 3 min por questão
-
-      // Cria a sessão de prova no banco
-      let sessionId = "";
-      if (user) {
-        const { data: sessionData, error: sessionError } = await supabase
-          .from("exam_sessions")
-          .insert({
-            user_id: user.id,
-            exam_type: "simulado" as ExamType,
-            target_exam: targetExam,
-            filters: {
-              subjects: selectedSubjects,
-              difficulty: difficulty,
-              question_count: questionCount,
-            },
-            total_questions: questionCount,
-            time_limit_seconds: timeLimitSeconds,
-            status: "in_progress",
-          })
-          .select("id")
-          .single();
-
-        if (sessionError) {
-          console.error("Erro ao criar sessão no banco:", sessionError);
-          // Fallback para id local
-          sessionId = `local-${Date.now()}`;
-        } else if (sessionData) {
-          sessionId = sessionData.id;
-        }
-      } else {
-        sessionId = `local-${Date.now()}`;
+      if (!user) {
+        setErrorMsg("Você precisa estar autenticado para iniciar uma sessão oficial de simulado.");
+        setIsCreating(false);
+        return;
       }
 
-      // Salva dados locais temporários de configuração da sessão
-      sessionStorage.setItem(
-        `exam_config_${sessionId}`,
-        JSON.stringify({
-          targetExam,
-          selectedSubjects,
-          questionCount,
-          timeLimitSeconds,
-          difficulty,
-        })
+      const timeLimitSeconds = enableTimer ? questionCount * 180 : 0; // 3 min por questão
+
+      // Cria a sessão de prova server-side com seleção confiável de questões
+      const { data: sessionId, error: rpcError } = await supabase.rpc(
+        "create_exam_session_rpc",
+        {
+          p_target_exam: targetExam,
+          p_subjects: selectedSubjects,
+          p_difficulty: difficulty,
+          p_question_count: questionCount,
+          p_time_limit_seconds: timeLimitSeconds,
+          p_exam_type: "simulado",
+        }
       );
+
+      if (rpcError) {
+        console.error("Erro ao criar sessão no banco:", rpcError);
+        setErrorMsg(
+          rpcError.message || "Não foi possível gerar a prova. Verifique sua conexão e tente novamente."
+        );
+        setIsCreating(false);
+        return;
+      }
+
+      if (!sessionId) {
+        setErrorMsg("Falha na criação da sessão de prova. Tente novamente.");
+        setIsCreating(false);
+        return;
+      }
 
       // Redireciona para o simulador ativo
       router.push(`/provas/${sessionId}`);
     } catch (err: any) {
-      console.error("Erro ao iniciar simulado:", err);
-      setErrorMsg("Não foi possível gerar o simulado. Tente novamente.");
+      console.error("Erro inesperado ao iniciar simulado:", err);
+      setErrorMsg("Ocorreu um erro ao processar a criação do simulado. Tente novamente.");
     } finally {
       setIsCreating(false);
     }

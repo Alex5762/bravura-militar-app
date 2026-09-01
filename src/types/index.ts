@@ -152,6 +152,21 @@ export interface Question {
   created_at?: string;
 }
 
+/** Questão sanitizada para execução da prova (sem gabarito e sem explicação expostos) */
+export interface ActiveExamQuestion {
+  id: string;
+  target_exam: TargetExamId | 'GERAL';
+  subject: QuestionSubject;
+  topic: string;
+  difficulty: QuestionDifficulty;
+  statement: string;
+  options: string[];
+  source_exam: string;
+  recommended_seconds: number;
+  selected_option?: number | null;
+  is_marked_for_review?: boolean;
+}
+
 export interface ExamSession {
   id: string;
   user_id: string;
@@ -161,8 +176,11 @@ export interface ExamSession {
     subjects?: QuestionSubject[];
     difficulty?: QuestionDifficulty;
     question_count?: number;
+    is_recovery?: boolean;
+    recoveryQuestionIds?: string[];
   };
   total_questions: number;
+  question_ids?: string[];
   correct_count: number;
   time_limit_seconds: number;
   time_spent_seconds: number;
@@ -183,7 +201,7 @@ export interface ExamAnswer {
 }
 
 export interface QuestionWithAnswer extends Question {
-  selected_option?: number;
+  selected_option?: number | null;
   is_correct?: boolean;
   is_marked_for_review?: boolean;
 }

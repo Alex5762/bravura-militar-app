@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { QuestionWithAnswer, ExamSession } from "@/types";
+import { ActiveExamQuestion, ExamSession } from "@/types";
 import { formatDuration } from "@/lib/utils";
 import { SUBJECT_LABELS } from "@/lib/questions";
 import {
@@ -22,7 +22,7 @@ import {
 
 interface ExamSessionPlayerProps {
   session: ExamSession;
-  questions: QuestionWithAnswer[];
+  questions: ActiveExamQuestion[];
   initialAnswers?: Record<string, number>;
 }
 
@@ -35,7 +35,7 @@ export function ExamSessionPlayer({
   const supabase = createClient();
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [questions, setQuestions] = useState<QuestionWithAnswer[]>(initialQuestions);
+  const [questions, setQuestions] = useState<ActiveExamQuestion[]>(initialQuestions);
   const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers);
   const [markedForReview, setMarkedForReview] = useState<Set<number>>(new Set());
   const [timeRemaining, setTimeRemaining] = useState<number>(() => {
@@ -81,27 +81,25 @@ export function ExamSessionPlayer({
     return () => clearInterval(interval);
   }, [session.id, session.time_limit_seconds]);
 
-  // 2. Seleção de Alternativa com Persistência Imediata
+  // 2. Seleção de Alternativa com Persistência e Correção Server-side
   const handleSelectOption = async (optionIndex: number) => {
     const questionId = currentQuestion.id;
-    const isCorrect = optionIndex === currentQuestion.correct_option_index;
 
-    // Atualiza estado local imediatamente
+    // Atualiza estado visual local imediatamente para UX responsiva
     setAnswers((prev) => ({ ...prev, [questionId]: optionIndex }));
 
-    // Sincroniza assincronamente com o banco
+    // Sincroniza e valida no lado confiável via RPC
     try {
       setSaveStatus("Salvando...");
-      const { error } = await supabase.from("exam_answers").upsert({
-        session_id: session.id,
-        question_id: questionId,
-        selected_option: optionIndex,
-        is_correct: isCorrect,
-        time_spent_seconds: Math.floor(timeSpent / totalQuestions),
+      const { error } = await supabase.rpc("submit_exam_answer_rpc", {
+        p_session_id: session.id,
+        p_question_id: questionId,
+        p_selected_option: optionIndex,
+        p_time_spent_seconds: Math.floor(timeSpent / Math.max(1, totalQuestions)),
       });
 
       if (error) {
-        console.error("Erro ao salvar resposta no banco:", error);
+        console.error("Erro ao salvar resposta via RPC:", error);
         setSaveStatus("Erro ao salvar");
         setTimeout(() => setSaveStatus(null), 3000);
       } else {
@@ -128,56 +126,27 @@ export function ExamSessionPlayer({
     });
   };
 
-  // 4. Finalização da Prova
+  // 4. Finalização Oficial da Prova no Servidor
   const handleFinalizeExam = async (isTimeout = false) => {
     setIsSubmitting(true);
     try {
-      let correctCount = 0;
-      questions.forEach((q) => {
-        const selected = answers[q.id];
-        if (selected !== undefined && selected === q.correct_option_index) {
-          correctCount++;
-        }
-      });
-
-      const scorePercentage = totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0;
       const totalTimeSpent =
         session.time_limit_seconds > 0
           ? session.time_limit_seconds - timeRemaining
           : timeSpent;
 
-      // Atualiza a sessão no Supabase
-      const { error } = await supabase
-        .from("exam_sessions")
-        .update({
-          correct_count: correctCount,
-          score_percentage: Number(scorePercentage.toFixed(1)),
-          time_spent_seconds: totalTimeSpent,
-          status: "completed",
-          finished_at: new Date().toISOString(),
-        })
-        .eq("id", session.id);
-
-      if (error) {
-        console.error("Erro ao finalizar sessão no banco:", error);
-      }
-
-      // Salva snapshot no sessionStorage para visualização de resultado instantânea
-      sessionStorage.setItem(
-        `exam_result_${session.id}`,
-        JSON.stringify({
-          session: {
-            ...session,
-            correct_count: correctCount,
-            score_percentage: Number(scorePercentage.toFixed(1)),
-            time_spent_seconds: totalTimeSpent,
-            status: "completed",
-            finished_at: new Date().toISOString(),
-          },
-          questions,
-          answers,
-        })
+      // Finaliza e calcula pontuação oficial de forma confiável no banco
+      const { error: finishError } = await supabase.rpc(
+        "finish_exam_session_rpc",
+        {
+          p_session_id: session.id,
+          p_time_spent_seconds: totalTimeSpent,
+        }
       );
+
+      if (finishError) {
+        console.error("Erro ao finalizar sessão no banco via RPC:", finishError);
+      }
 
       localStorage.removeItem(`exam_timer_${session.id}`);
       router.push(`/provas/${session.id}/resultado`);

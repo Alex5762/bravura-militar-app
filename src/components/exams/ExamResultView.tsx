@@ -106,46 +106,31 @@ export function ExamResultView({
         data: { user },
       } = await supabase.auth.getUser();
 
-      const recoveryQuestions = questions.filter((q) => wrongQuestionIds.includes(q.id));
-      let finalSessionId = `recovery-${Date.now()}`;
-
-      if (user) {
-        const { data: newSession } = await supabase
-          .from("exam_sessions")
-          .insert({
-            user_id: user.id,
-            exam_type: "recuperacao_erros",
-            target_exam: session.target_exam,
-            filters: {
-              recovered_from_session: session.id,
-              recoveryQuestionIds: wrongQuestionIds,
-              question_count: wrongQuestionIds.length,
-            },
-            total_questions: wrongQuestionIds.length,
-            time_limit_seconds: wrongQuestionIds.length * 180,
-            status: "in_progress",
-          })
-          .select("id")
-          .single();
-
-        if (newSession) {
-          finalSessionId = newSession.id;
-        }
+      if (!user) {
+        setIsGeneratingRecovery(false);
+        return;
       }
 
-      sessionStorage.setItem(
-        `exam_config_${finalSessionId}`,
-        JSON.stringify({
-          targetExam: session.target_exam,
-          selectedSubjects: Array.from(new Set(recoveryQuestions.map((q) => q.subject))),
-          questionCount: recoveryQuestions.length,
-          timeLimitSeconds: recoveryQuestions.length * 180,
-          difficulty: "medio",
-          recoveryQuestionIds: wrongQuestionIds,
-        })
+      const { data: newSessionId, error: rpcError } = await supabase.rpc(
+        "create_exam_session_rpc",
+        {
+          p_target_exam: session.target_exam,
+          p_subjects: null,
+          p_difficulty: "medio",
+          p_question_count: wrongQuestionIds.length,
+          p_time_limit_seconds: wrongQuestionIds.length * 180,
+          p_exam_type: "recuperacao_erros",
+          p_recovery_question_ids: wrongQuestionIds,
+        }
       );
 
-      router.push(`/provas/${finalSessionId}`);
+      if (rpcError || !newSessionId) {
+        console.error("Erro ao gerar prova de recuperação via RPC:", rpcError);
+        setIsGeneratingRecovery(false);
+        return;
+      }
+
+      router.push(`/provas/${newSessionId}`);
     } catch (err) {
       console.error("Erro ao gerar prova de recuperação:", err);
     } finally {
