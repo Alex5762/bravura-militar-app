@@ -14,14 +14,16 @@ Skills não podem alterar arquitetura ou produto silenciosamente. Se houver conf
 
 ## 2. Objetivo
 
-Entregar duas capacidades:
+Entregar duas capacidades integradas ao ciclo de estudo:
 
 ### IA Assistente 24/7
 - chat conversacional;
 - streaming;
 - histórico;
 - contexto de estudo validado;
-- resolução/explicação de questões;
+- resolução e explicação de questões;
+- ajuda de gramática e escrita;
+- recomendações de livros e materiais com base em fontes controladas;
 - rate limiting e controle de consumo;
 - integração segura com o provedor de IA.
 
@@ -32,29 +34,166 @@ Entregar duas capacidades:
 - envio e persistência;
 - avaliação por cinco competências;
 - nota e feedback estruturados;
-- histórico;
+- histórico e evolução por competência;
 - estados `pending`, `evaluating`, `evaluated`, `error`.
 
 ## 3. Escopo
 
-**Incluído:** `/ia`, `/redacao`, API segura, streaming SSE/equivalente, histórico, consumo/rate limit, `essays`, avaliação estruturada, RLS, tratamento de falhas e observabilidade mínima.
+**Incluído:** `/ia`, `/redacao`, AI Gateway/AI Service, streaming SSE/equivalente, histórico, consumo/rate limit, `essays`, avaliação estruturada, RLS, tratamento de falhas, evolução pedagógica mínima e observabilidade mínima.
 
-**Fora:** Stripe/billing, certificados, TAF, sistema administrativo completo, fine-tuning de modelo próprio e novo provedor sem necessidade comprovada.
+**Fora:** Stripe/billing, certificados, TAF, sistema administrativo completo, fine-tuning de modelo próprio e dependência obrigatória de múltiplos provedores em todas as operações.
 
-## 4. Arquitetura alvo
+## 4. Arquitetura de IA — regra fundamental
+
+O produto **não pode ficar acoplado a um modelo específico**.
 
 ```text
 Next.js UI (/ia, /redacao)
         ↓ autenticação
-API Route / Server
-   ↙           ↘
-Supabase       Provedor IA
-Postgres/RLS   Gemini
+AI Gateway / AI Service (servidor)
+        ↓
+Roteamento por tarefa/política
+   ├── Modelo principal
+   ├── Modelo secundário
+   └── Fallback controlado
+        ↓
+Provedor(es) selecionado(s)
 ```
 
-**Regra crítica:** a API key nunca chega ao navegador. Chamadas ao provedor externo ocorrem no servidor.
+A aplicação chama capacidades de domínio (`chat`, `answerQuestion`, `evaluateEssay`) e não APIs de provedores diretamente.
 
-## 5. IA — fluxo
+**Regra crítica:** nenhuma API key chega ao navegador. Chamadas externas ocorrem no servidor.
+
+A V1 deve operar com **no máximo 2–3 modelos/provedores ativos**. Os demais podem participar do benchmark sem se tornarem dependências de produção.
+
+## 5. Benchmark obrigatório antes da escolha definitiva
+
+A escolha dos modelos da V1 **não será feita por reputação geral ou preço isolado**.
+
+Candidatos: **GPT/Luna, Gemini, Claude, DeepSeek, Qwen, Kimi e Grok**.
+
+O benchmark deve usar tarefas reais ou representativas do Bravura e produzir evidências comparáveis.
+
+### Dimensões
+
+1. criação de simulados baseada em provas anteriores;
+2. novidade e ausência de repetição/paráfrase excessiva;
+3. manutenção de dificuldade e distribuição por disciplina;
+4. explicação de questões;
+5. correção de redação;
+6. detecção de erros gramaticais;
+7. qualidade e consistência de feedback;
+8. recomendações de livros/materiais;
+9. seguimento de contexto pedagógico;
+10. saída estruturada/JSON;
+11. resistência a prompt injection;
+12. custo;
+13. latência;
+14. estabilidade/erro de API.
+
+### Critério de seleção
+
+A decisão deve ponderar **qualidade + consistência + segurança + custo + latência**, com maior peso para correção de redação e geração de simulados.
+
+Nenhum modelo entra em produção apenas porque venceu um benchmark genérico.
+
+## 6. Simulados — requisitos de qualidade
+
+A IA deve conseguir:
+
+- analisar provas anteriores fornecidas ao sistema;
+- identificar padrões de conteúdo e dificuldade;
+- gerar questões novas;
+- evitar copiar/parafrasear excessivamente questões anteriores;
+- respeitar edital, disciplina e dificuldade solicitados;
+- produzir alternativas plausíveis;
+- fornecer explicação e gabarito em formato controlado;
+- evitar repetir conceitos recentemente usados quando a política de diversidade exigir.
+
+O servidor deve controlar filtros, composição, deduplicação e regras do produto. O modelo não é autoridade sobre permissões.
+
+## 7. Oficina de Redação — avaliação por múltiplos modelos
+
+A avaliação pode utilizar **mais de um modelo**, mas não como dependência obrigatória de toda redação.
+
+Política inicial:
+
+- avaliação normal → modelo principal;
+- avaliação de maior criticidade ou amostra de qualidade → dois avaliadores;
+- divergência acima do limiar definido → reavaliação controlada ou terceiro avaliador, se economicamente justificável;
+- indisponibilidade → fallback autorizado;
+- nenhum resultado é aceito apenas porque um modelo respondeu.
+
+O motor de consenso deve comparar notas e justificativas por competência. O critério de consenso deve ser determinístico e documentado; não delegar a decisão final de segurança/estado apenas a outro prompt.
+
+## 8. Cinco competências
+
+Avaliar:
+
+1. Adequação ao Tema e Gênero Textual;
+2. Domínio da Norma Culta da Língua;
+3. Estruturação dos Parágrafos e Coesão;
+4. Seleção e Defesa de Argumentos;
+5. Proposta de Conclusão / Solução.
+
+Cada competência deve ter nota + justificativa/feedback. A nota total deve ser derivada das competências conforme regra do produto.
+
+Não chamar critérios de uma banca de “oficiais” sem fonte/documentação correspondente.
+
+## 9. Validação da avaliação de redação
+
+Nunca persistir cegamente a saída do modelo.
+
+Validar schema/JSON, cinco competências, tipos, limites das notas, coerência da nota total e conteúdo esperado.
+
+Para o benchmark, comparar as notas das IAs com avaliações humanas quando houver corpus apropriado. Medir não só média de nota, mas também consistência e tipos de erro.
+
+Saída inválida não pode virar `evaluated`; deve entrar em `error` ou retry controlado.
+
+## 10. Evolução pedagógica e incentivo
+
+O Bravura deve armazenar dados estruturados das tentativas, por exemplo:
+
+- notas;
+- notas por competência;
+- erros identificados;
+- dificuldades recorrentes;
+- melhorias observadas;
+- objetivos/recomendações anteriores.
+
+A mensagem de incentivo deve ser **gerada a partir desses dados**, e não de uma biblioteca de frases prontas.
+
+### Regras obrigatórias
+
+- incentivo não pode contradizer a avaliação;
+- nota baixa deve ser comunicada com honestidade;
+- erros relevantes devem ser apontados claramente;
+- elogio deve estar ligado a uma evidência real;
+- evolução só pode ser afirmada quando existir comparação válida;
+- evitar repetição de mensagens;
+- não usar elogios automáticos ou motivação vazia;
+- não comparar o aluno com outros alunos.
+
+## 11. IA como tutor
+
+A IA Assistente pode:
+
+- explicar conteúdos;
+- responder dúvidas;
+- corrigir e explicar gramática;
+- propor exercícios direcionados a erros recorrentes;
+- recomendar livros e materiais;
+- ajudar o aluno a interpretar sua evolução.
+
+Recomendações de livros/materiais devem, quando apresentadas como recomendação confiável do produto, vir de fontes/catálogo controlado ou ser explicitamente apresentadas como sugestão do modelo, sem inventar obras, autores ou referências.
+
+## 12. Memória pedagógica
+
+O Bravura guarda o estado pedagógico; o modelo interpreta esse estado.
+
+Não depender de memória implícita do provedor para manter histórico acadêmico. O contexto enviado deve ser mínimo e relevante para a tarefa.
+
+## 13. IA — fluxo
 
 ```text
 Mensagem
@@ -67,16 +206,18 @@ verificar plano/limite real
  ↓
 validar contexto permitido
  ↓
+selecionar política/modelo
+ ↓
 chamar IA no servidor
  ↓
-stream para cliente
+validar saída quando estruturada
  ↓
-persistir histórico/consumo confiáveis
+stream/persistência conforme tarefa
 ```
 
-Não confiar no cliente para `user_id`, plano, limite, consumo ou permissões. Validar tamanho/formato da entrada e aplicar rate limiting.
+Não confiar no cliente para `user_id`, plano, limite, consumo ou permissões.
 
-## 6. Streaming
+## 14. Streaming
 
 - autenticação e limites antes da chamada;
 - resposta progressiva;
@@ -85,7 +226,7 @@ Não confiar no cliente para `user_id`, plano, limite, consumo ou permissões. V
 - consumo oficial registrado no lado confiável;
 - erro do provedor não pode virar resposta válida.
 
-## 7. Consumo e rate limiting
+## 15. Consumo e rate limiting
 
 O servidor deve ser a fonte de verdade para:
 
@@ -98,7 +239,7 @@ O navegador não pode aumentar limite, zerar consumo, escolher plano premium ou 
 
 Se billing ainda não existir, usar a estrutura de planos existente sem implementar Stripe neste bloco.
 
-## 8. Histórico e contexto
+## 16. Histórico e contexto
 
 `ai_conversations` permanece associado ao usuário e protegido por RLS.
 
@@ -106,7 +247,7 @@ Contextos permitidos incluem aula, disciplina, questão, concurso, redação e c
 
 Princípio: mínimo necessário. Não enviar ao modelo dados privados irrelevantes.
 
-## 9. Prompt injection
+## 17. Prompt injection
 
 Separar claramente:
 
@@ -125,7 +266,7 @@ Testar tentativas de:
 
 Controles críticos devem existir fora do prompt.
 
-## 10. Oficina de Redação — dados
+## 18. Oficina de Redação — dados
 
 Usar `essays` conforme arquitetura atual:
 
@@ -133,7 +274,7 @@ Usar `essays` conforme arquitetura atual:
 
 Se houver alteração de schema, criar migration própria e documentada.
 
-## 11. Fluxo da redação
+## 19. Fluxo da redação
 
 ```text
 Aluno escreve
@@ -150,6 +291,8 @@ IA avalia
  ↓
 validar estrutura da saída
  ↓
+consenso/regras de avaliação quando aplicável
+ ↓
 persistir resultado
  ↓
 evaluated
@@ -157,29 +300,7 @@ evaluated
 
 Falha de IA/infra: `error`, mensagem clara e nenhuma nota falsa.
 
-## 12. Cinco competências
-
-Avaliar:
-
-1. Adequação ao Tema e Gênero Textual;
-2. Domínio da Norma Culta da Língua;
-3. Estruturação dos Parágrafos e Coesão;
-4. Seleção e Defesa de Argumentos;
-5. Proposta de Conclusão / Solução.
-
-Cada competência deve ter nota + justificativa/feedback. A nota total deve ser derivada das competências.
-
-Não chamar critérios de uma banca de “oficiais” sem fonte/documentação correspondente.
-
-## 13. Validação da saída da IA
-
-Nunca persistir cegamente a saída do modelo como avaliação oficial.
-
-Validar schema/JSON, cinco competências, tipos, limites das notas, coerência da nota total e conteúdo esperado.
-
-Saída inválida não pode virar `evaluated`; deve entrar em `error` ou retry controlado.
-
-## 14. Privacidade/RLS
+## 20. Privacidade/RLS
 
 Revisar especialmente `essays`, `ai_conversations` e qualquer tabela nova.
 
@@ -189,7 +310,7 @@ Funções `SECURITY DEFINER` devem validar `auth.uid()`, restringir parâmetros 
 
 Não colocar redações, API keys ou dados privados desnecessários em logs.
 
-## 15. Concorrência/idempotência
+## 21. Concorrência/idempotência
 
 Controlar:
 - duas avaliações simultâneas da mesma redação;
@@ -199,7 +320,7 @@ Controlar:
 
 Refresh, perda de conexão e retry devem ter comportamento definido.
 
-## 16. Falhas
+## 22. Falhas
 
 - IA indisponível → erro explícito;
 - timeout → estado coerente + retry seguro;
@@ -210,7 +331,7 @@ Refresh, perda de conexão e retry devem ter comportamento definido.
 
 Sem fallback fake para contornar regras reais.
 
-## 17. Skills
+## 23. Skills
 
 Obrigatórias para validação do Bloco 4:
 
@@ -221,7 +342,7 @@ Obrigatórias para validação do Bloco 4:
 
 `postgresql-supabase-best-practices` torna-se obrigatória se houver alteração de schema, migration, RLS, policy, trigger, função ou persistência SQL.
 
-## 18. Critérios de aceite — IA
+## 24. Critérios de aceite — IA
 
 - [ ] `/ia` protegido por autenticação.
 - [ ] API key não exposta.
@@ -233,8 +354,9 @@ Obrigatórias para validação do Bloco 4:
 - [ ] contexto validado.
 - [ ] prompt injection não bypassa controles.
 - [ ] retry/replay controlado.
+- [ ] provedor/modelo pode ser trocado sem reescrever a aplicação.
 
-## 19. Critérios de aceite — Redação
+## 25. Critérios de aceite — Redação
 
 - [ ] criação autenticada.
 - [ ] validação de entrada.
@@ -242,13 +364,15 @@ Obrigatórias para validação do Bloco 4:
 - [ ] cinco competências avaliadas.
 - [ ] saída da IA validada.
 - [ ] nota total coerente.
-- [ ] resultado persistido.
 - [ ] histórico funcional.
+- [ ] evolução por competência calculável.
+- [ ] incentivo contextual e não baseado em frases prontas.
 - [ ] RLS validado.
 - [ ] retry não duplica avaliação oficial.
 - [ ] falha não gera nota falsa.
+- [ ] múltiplos avaliadores funcionam quando a política exigir.
 
-## 20. Testes de segurança obrigatórios
+## 26. Testes de segurança obrigatórios
 
 A. API key: não aparece no browser/build público.  
 B. `user_id`: adulteração não troca identidade real.  
@@ -261,7 +385,7 @@ H. output inválido → não vira avaliação oficial.
 I. spam/replay → rate limit/idempotência.  
 J. logs → sem segredos ou conteúdo privado desnecessário.
 
-## 21. Regressão
+## 27. Regressão
 
 Executar:
 
@@ -279,7 +403,7 @@ Executar:
 
 Build verde sozinho não é critério suficiente.
 
-## 22. Documentação
+## 28. Documentação
 
 Após implementação, atualizar:
 
@@ -287,9 +411,13 @@ Após implementação, atualizar:
 
 Registrar implementação, arquivos/migrations, APIs/RPCs, skills, evidências, problemas, correções, testes, critérios de aceite, pendências e divergências do plano.
 
-## 23. Fechamento
+O benchmark de modelos também deve ser documentado antes da seleção definitiva dos modelos de produção.
+
+## 29. Fechamento
 
 ```text
+Benchmark/decisões de IA
+ ↓
 Plano aprovado
  ↓
 Implementação
@@ -311,7 +439,7 @@ Correções finais
 
 O executor não pode declarar o bloco validado apenas por terminar a implementação.
 
-## 24. Gate de aprovação
+## 30. Gate de aprovação
 
 Este documento **não autoriza implementação automaticamente**.
 
