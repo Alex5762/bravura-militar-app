@@ -117,7 +117,7 @@ Inclui:
 - Middleware de autenticação Supabase;
 - Onboarding inicial.
 
-**Status:** ⬜ A implementar
+**Status:** 🟡 Implementado (aguardando validação formal)
 
 ---
 
@@ -267,8 +267,8 @@ Os valores e escopos permanecem sujeitos à validação comercial antes do lanç
 
 ## 🚧 Status geral
 
-**Fase:** Fundação + validação inicial → implementação do MVP
+**Fase:** Bloco 1 Implementado → Validação formal e início do Bloco 2 (Cursos & Player)
 
-**Próximo marco:** Bloco 1 — Fundação Visual & Autenticação
+**Próximo marco:** Validação do Bloco 1 e início do Bloco 2 (Hub Principal, Cursos & Player)
 
 > O README deve acompanhar o estado real do projeto. Ao concluir e validar cada bloco, este documento deve ser atualizado com o status correspondente e os principais marcos alcançados.
