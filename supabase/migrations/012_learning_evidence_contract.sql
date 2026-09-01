@@ -1,13 +1,7 @@
 -- BRAVURA MILITAR — MIGRATION 012
--- Corrige a tentativa anterior sem alterar o contrato pedagógico aprovado.
+-- Ajuste mínimo do contrato de evidência para revisões SRS.
+-- A unicidade de learning_evidence já é garantida pela migration 009.
 
--- learning_evidence representa uma evidência por atividade/aluno/habilidade.
-CREATE UNIQUE INDEX IF NOT EXISTS learning_evidence_user_skill_activity_unique
-    ON public.learning_evidence(user_id, skill_id, activity_type, activity_id);
-
-DROP INDEX IF EXISTS public.idx_learning_evidence_user_skill_activity;
-
--- Rating do SRS é traduzido para a taxonomia pedagógica do evidence.
 CREATE OR REPLACE FUNCTION public.record_flashcard_learning_evidence(
     p_user_id UUID,
     p_card_id UUID,
