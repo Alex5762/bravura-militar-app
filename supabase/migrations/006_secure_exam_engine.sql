@@ -23,19 +23,24 @@ DECLARE
     v_selected_ids UUID[];
     v_session_id UUID;
     v_total_count INT;
+    v_requested_count INT;
 BEGIN
     IF v_user_id IS NULL THEN
         RAISE EXCEPTION 'Acesso não autorizado: usuário não autenticado.' USING ERRCODE = '42501';
     END IF;
 
-    -- Caso seja prova de recuperação, usa os IDs específicos
+    v_requested_count := GREATEST(1, LEAST(COALESCE(p_question_count, 1), 50));
+
+    -- Caso seja prova de recuperação, usa somente IDs elegíveis já informados.
+    -- A composição continua sendo congelada na sessão.
     IF p_recovery_question_ids IS NOT NULL AND array_length(p_recovery_question_ids, 1) > 0 THEN
-        SELECT array_agg(q.id)
+        SELECT array_agg(q.id ORDER BY array_position(p_recovery_question_ids, q.id))
         INTO v_selected_ids
         FROM public.questions q
-        WHERE q.id = ANY(p_recovery_question_ids);
+        WHERE q.id = ANY(p_recovery_question_ids)
+          AND (q.target_exam = p_target_exam OR q.target_exam = 'GERAL');
     ELSE
-        -- Seleção aleatória server-side respeitando edital, matérias e dificuldade
+        -- Seleção server-side respeitando TODOS os filtros solicitados.
         SELECT array_agg(sub.id)
         INTO v_selected_ids
         FROM (
@@ -43,33 +48,20 @@ BEGIN
             FROM public.questions q
             WHERE (q.target_exam = p_target_exam OR q.target_exam = 'GERAL')
               AND (p_subjects IS NULL OR array_length(p_subjects, 1) = 0 OR q.subject = ANY(p_subjects))
-            ORDER BY 
-                CASE WHEN p_difficulty IS NOT NULL AND q.difficulty = p_difficulty THEN 0 ELSE 1 END,
-                random()
-            LIMIT GREATEST(1, LEAST(p_question_count, 50))
+              AND (p_difficulty IS NULL OR q.difficulty = p_difficulty)
+            ORDER BY random()
+            LIMIT v_requested_count
         ) sub;
-
-        -- Se os filtros específicos não retornarem questões suficientes, busca pelo edital/geral
-        IF v_selected_ids IS NULL OR array_length(v_selected_ids, 1) = 0 THEN
-            SELECT array_agg(sub2.id)
-            INTO v_selected_ids
-            FROM (
-                SELECT q.id
-                FROM public.questions q
-                WHERE q.target_exam = p_target_exam OR q.target_exam = 'GERAL'
-                ORDER BY random()
-                LIMIT GREATEST(1, LEAST(p_question_count, 50))
-            ) sub2;
-        END IF;
     END IF;
 
+    -- Não completar silenciosamente com questões fora dos filtros.
+    -- Se a base não suportar a configuração solicitada, a operação falha explicitamente.
     IF v_selected_ids IS NULL OR array_length(v_selected_ids, 1) = 0 THEN
         RAISE EXCEPTION 'Nenhuma questão encontrada para a configuração solicitada.' USING ERRCODE = 'P0002';
     END IF;
 
     v_total_count := array_length(v_selected_ids, 1);
 
-    -- Insere a sessão com a lista oficial de questões
     INSERT INTO public.exam_sessions (
         user_id,
         exam_type,
@@ -130,7 +122,6 @@ BEGIN
         RAISE EXCEPTION 'Acesso não autorizado' USING ERRCODE = '42501';
     END IF;
 
-    -- Valida que a sessão pertence ao usuário
     SELECT * INTO v_session
     FROM public.exam_sessions
     WHERE exam_sessions.id = p_session_id AND exam_sessions.user_id = v_user_id;
@@ -176,7 +167,6 @@ BEGIN
         RAISE EXCEPTION 'Acesso não autorizado' USING ERRCODE = '42501';
     END IF;
 
-    -- Valida que a sessão pertence ao usuário e está em andamento
     SELECT * INTO v_session
     FROM public.exam_sessions
     WHERE exam_sessions.id = p_session_id AND exam_sessions.user_id = v_user_id;
@@ -189,12 +179,10 @@ BEGIN
         RAISE EXCEPTION 'Sessão já finalizada ou cancelada' USING ERRCODE = '22023';
     END IF;
 
-    -- Valida que a questão pertence à composição oficial da sessão
     IF NOT (p_question_id = ANY(v_session.question_ids)) THEN
         RAISE EXCEPTION 'Esta questão não pertence a esta sessão de simulado' USING ERRCODE = '22023';
     END IF;
 
-    -- Obtém o gabarito oficial no banco de dados
     SELECT correct_option_index INTO v_correct_idx
     FROM public.questions
     WHERE public.questions.id = p_question_id;
@@ -203,10 +191,8 @@ BEGIN
         RAISE EXCEPTION 'Questão não localizada no banco de dados' USING ERRCODE = 'P0002';
     END IF;
 
-    -- Cálculo oficial de correção no lado do servidor (Impossível de adulterar pelo cliente)
     v_is_correct := (p_selected_option = v_correct_idx);
 
-    -- Registra / atualiza a resposta oficial
     INSERT INTO public.exam_answers (
         session_id,
         question_id,
@@ -253,7 +239,6 @@ BEGIN
         RAISE EXCEPTION 'Acesso não autorizado' USING ERRCODE = '42501';
     END IF;
 
-    -- Valida que a sessão pertence ao usuário
     SELECT * INTO v_session
     FROM public.exam_sessions
     WHERE exam_sessions.id = p_session_id AND exam_sessions.user_id = v_user_id;
@@ -262,7 +247,10 @@ BEGIN
         RAISE EXCEPTION 'Sessão não encontrada' USING ERRCODE = 'P0002';
     END IF;
 
-    -- Calcula contagem oficial de acertos a partir das respostas persistidas
+    IF v_session.status != 'in_progress' THEN
+        RAISE EXCEPTION 'Sessão já finalizada ou cancelada' USING ERRCODE = '22023';
+    END IF;
+
     SELECT COUNT(*)
     INTO v_correct_count
     FROM public.exam_answers
@@ -275,7 +263,6 @@ BEGIN
 
     v_score_percentage := (v_correct_count::FLOAT / v_total_questions::FLOAT) * 100.0;
 
-    -- Atualiza a sessão oficialmente no banco
     UPDATE public.exam_sessions
     SET correct_count = v_correct_count,
         score_percentage = ROUND(v_score_percentage::numeric, 1),
@@ -320,7 +307,6 @@ BEGIN
         RAISE EXCEPTION 'Acesso não autorizado' USING ERRCODE = '42501';
     END IF;
 
-    -- Valida que a sessão pertence ao usuário e está finalizada
     SELECT * INTO v_session
     FROM public.exam_sessions
     WHERE exam_sessions.id = p_session_id AND exam_sessions.user_id = v_user_id;
