@@ -1,3 +1,4 @@
+import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 import { chooseNextLearningAction } from "../next-learning-action";
 import { deriveMasteryState } from "../mastery";
@@ -102,3 +103,9 @@ export function runAdaptiveLearningAssertions() {
     "exam_simulation"
   );
 }
+
+describe("adaptive learning assertions spec", () => {
+  it("runs all adaptive learning assertions", () => {
+    runAdaptiveLearningAssertions();
+  });
+});

@@ -1,8 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "./supabase/server";
 import type { LearningAction, LearningPriorityInput } from "./next-learning-action";
 import { chooseNextLearningAction } from "./next-learning-action";
 import { selectActivity, type ActivityCandidate } from "./activity-selector";
-import type { LearningEvidence, SkillMastery } from "@/types/mastery";
+import type { LearningEvidence, SkillMastery } from "../types/mastery";
 
 export interface LearningCandidate extends ActivityCandidate {
   statement?: string;

@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       if (updatePendingErr) return NextResponse.json({ error: "Falha ao preparar a redação para avaliação." }, { status: 500 });
     }
 
-    activeEssayId = targetEssayId;
+    activeEssayId = targetEssayId || null;
     const { error: evaluatingErr } = await supabase
       .from("essays")
       .update({ status: "evaluating", updated_at: new Date().toISOString() })
