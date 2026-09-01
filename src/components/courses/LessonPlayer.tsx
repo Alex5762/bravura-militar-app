@@ -77,13 +77,23 @@ export function LessonPlayer({
 
     setIsSavingProgress(true);
     try {
-      await supabase.from("user_progress").upsert({
-        user_id: userId,
-        lesson_id: currentLesson.id,
-        completed: newCompleted,
-        completed_at: newCompleted ? new Date().toISOString() : null,
-        last_accessed_at: new Date().toISOString(),
-      });
+      let targetUserId = userId;
+      if (!targetUserId) {
+        const {
+          data: { user: authUser },
+        } = await supabase.auth.getUser();
+        targetUserId = authUser?.id || "";
+      }
+
+      if (targetUserId) {
+        await supabase.from("user_progress").upsert({
+          user_id: targetUserId,
+          lesson_id: currentLesson.id,
+          completed: newCompleted,
+          completed_at: newCompleted ? new Date().toISOString() : null,
+          last_accessed_at: new Date().toISOString(),
+        });
+      }
 
       // Se concluiu a aula e há uma próxima lição disponível, sugere avanço
       if (newCompleted && nextLesson) {
@@ -101,14 +111,24 @@ export function LessonPlayer({
   const handleSaveNotes = async () => {
     setIsSavingNotes(true);
     try {
-      await supabase.from("user_progress").upsert({
-        user_id: userId,
-        lesson_id: currentLesson.id,
-        notes: notes,
-        last_accessed_at: new Date().toISOString(),
-      });
-      setNotesSavedStatus("Anotações salvas com sucesso!");
-      setTimeout(() => setNotesSavedStatus(null), 3000);
+      let targetUserId = userId;
+      if (!targetUserId) {
+        const {
+          data: { user: authUser },
+        } = await supabase.auth.getUser();
+        targetUserId = authUser?.id || "";
+      }
+
+      if (targetUserId) {
+        await supabase.from("user_progress").upsert({
+          user_id: targetUserId,
+          lesson_id: currentLesson.id,
+          notes: notes,
+          last_accessed_at: new Date().toISOString(),
+        });
+        setNotesSavedStatus("Anotações salvas com sucesso!");
+        setTimeout(() => setNotesSavedStatus(null), 3000);
+      }
     } catch (err) {
       console.error("Erro ao salvar anotações:", err);
       setNotesSavedStatus("Erro ao salvar anotações.");

@@ -68,7 +68,7 @@ CREATE POLICY "modules_read_published" ON public.modules
         )
     );
 
--- Políticas de Aulas: visualização pública de cursos ativos ou preview
+-- Políticas de Aulas: visualização para aulas de cursos publicados ou preview
 CREATE POLICY "lessons_read_published" ON public.lessons
     FOR SELECT USING (
         EXISTS (
@@ -88,6 +88,42 @@ CREATE POLICY "progress_insert_own" ON public.user_progress
 
 CREATE POLICY "progress_update_own" ON public.user_progress
     FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- 5.1 Trigger para atualização automática de estatísticas em public.user_stats
+CREATE OR REPLACE FUNCTION public.handle_user_progress_update()
+RETURNS trigger AS $$
+DECLARE
+    v_duration INT := 0;
+BEGIN
+    -- Busca a duração da aula concluída
+    SELECT COALESCE(duration_seconds, 0) INTO v_duration
+    FROM public.lessons
+    WHERE id = NEW.lesson_id;
+
+    -- Atualiza user_stats com tempo de estudo e última atividade
+    INSERT INTO public.user_stats (user_id, total_study_seconds, last_activity_at, updated_at)
+    VALUES (
+        NEW.user_id,
+        CASE WHEN NEW.completed THEN v_duration ELSE 0 END,
+        timezone('utc'::text, now()),
+        timezone('utc'::text, now())
+    )
+    ON CONFLICT (user_id) DO UPDATE SET
+        total_study_seconds = CASE 
+            WHEN NEW.completed AND NOT COALESCE(OLD.completed, false) THEN user_stats.total_study_seconds + v_duration
+            ELSE user_stats.total_study_seconds
+        END,
+        last_activity_at = timezone('utc'::text, now()),
+        updated_at = timezone('utc'::text, now());
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_user_progress_changed ON public.user_progress;
+CREATE TRIGGER on_user_progress_changed
+    AFTER INSERT OR UPDATE ON public.user_progress
+    FOR EACH ROW EXECUTE FUNCTION public.handle_user_progress_update();
 
 -- ==============================================================================
 -- 6. SEED DATA OFICIAL (Cursos, Módulos e Aulas Iniciais)
