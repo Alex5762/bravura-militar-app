@@ -15,7 +15,7 @@ export interface NextLearningActivityInput {
   targetExam: string;
   daysUntilExam: number | null;
   examRelevance: number;
-  recentErrors: number;
+  recentErrors?: number;
   prerequisiteGap: boolean;
   recentActivityIds?: string[];
 }
@@ -102,12 +102,16 @@ export async function getNextLearningActivity(
     getRecentLearningEvidence(input.userId, input.skillId),
   ]);
 
+  const evidenceErrors = evidence.filter(
+    (item) => item.result === "incorrect" || item.result === "failed"
+  ).length;
+
   const priority: LearningPriorityInput = {
     state: mastery?.state ?? "not_evaluated",
     examRelevance: Math.max(1, Math.min(5, input.examRelevance)),
     daysUntilExam: input.daysUntilExam,
     recentAccuracy: mastery?.recent_accuracy ?? 0,
-    recentErrors: input.recentErrors ?? evidence.filter((item) => item.result === "incorrect" || item.result === "failed").length,
+    recentErrors: Math.max(input.recentErrors ?? 0, evidenceErrors),
     prerequisiteGap: input.prerequisiteGap,
   };
 
