@@ -100,33 +100,6 @@ A estrutura da aula deve registrar, quando aplicável:
 - pontos onde a compreensão deve ser verificada;
 - critério de domínio.
 
-Exemplo conceitual:
-
-```text
-AULA — Função afim
-
-Objetivo:
-→ interpretar f(x) = ax + b
-
-Conceitos essenciais:
-→ coeficiente angular
-→ coeficiente linear
-→ interpretação gráfica
-
-Pré-requisito:
-→ operações algébricas
-
-Importância:
-→ alta
-
-Pontos de verificação:
-→ identificação dos coeficientes
-→ interpretação
-
-Diagnóstico:
-→ questões de conceito + aplicação
-```
-
 ## 4. Fluxo de decisão pedagógica
 
 A IA não deve ser a autoridade única para definir o percurso do aluno.
@@ -173,24 +146,6 @@ O Bravura deve comunicar explicitamente ao aluno que **ele pode errar durante o 
 
 Esse princípio deve aparecer na experiência do produto e também no comportamento do Tutor.
 
-### O erro é permitido; a acomodação não é o objetivo
-
-```text
-ERRAR
-  ↓
-ENTENDER POR QUE ERROU
-  ↓
-TENTAR NOVAMENTE
-  ↓
-CORRIGIR
-  ↓
-PRATICAR
-  ↓
-DOMINAR
-```
-
-O sistema não deve normalizar o erro como resultado final. Deve transformar o erro em oportunidade de aprendizagem e recuperação.
-
 ## 7. Clareza antes de tecnicidade
 
 A IA deve começar pelo nível necessário para o aluno compreender.
@@ -207,31 +162,123 @@ Exemplo concreto
 Analogia / retomada de pré-requisito
 ```
 
-A IA não deve presumir conhecimento prévio que o aluno não demonstrou ter.
+## 8. Mapa de habilidades e pré-requisitos
 
-Ela também não deve tratar perguntas muito básicas como algo óbvio, ridículo ou vergonhoso.
-
-**Regra:** se o aluno não entende, a responsabilidade do sistema é tentar outra forma de explicar antes de simplesmente repetir a mesma definição.
-
-## 8. IA contextual
-
-Toda chamada deve receber somente o contexto necessário para a tarefa, por exemplo:
+O curso não deve ser modelado apenas como uma sequência linear de aulas. Por trás da sequência visível deve existir um mapa de habilidades/conceitos que registre relações de pré-requisito quando elas forem pedagogicamente relevantes.
 
 ```text
-usuário autenticado
-+ curso atual
-+ módulo/aula atual
-+ conceito ou questão atual
-+ estado pedagógico relevante
-+ regras do produto
-+ mensagem do aluno
+CURSO
+  ↓
+MÓDULO
+  ↓
+MAPA DE HABILIDADES
+  ├─ Habilidade A
+  ├─ Habilidade B
+  └─ Habilidade C
+          │
+     pré-requisitos
+          ↓
+    ESTADO DO ALUNO
 ```
 
-O servidor valida a propriedade dos recursos antes de montar o contexto.
+O mapa permite identificar situações como:
 
-## 9. Simulados por módulo
+> “O aluno está tendo dificuldade em Funções porque ainda não consolidou Equações.”
 
-Cada módulo deve possuir um simulado próprio ao final de sua sequência de aprendizagem.
+A V1 deve começar com relações explícitas e simples de pré-requisito. Modelos matemáticos mais sofisticados de Knowledge Tracing podem ser introduzidos posteriormente, caso dados reais justifiquem a complexidade.
+
+## 9. Estado de domínio
+
+O domínio de uma habilidade não deve ser tratado exclusivamente como uma porcentagem de acertos.
+
+Estados visíveis ao aluno:
+
+- ⚪ **Não avaliado** — evidência insuficiente;
+- 🔴 **Precisa reforçar** — dificuldade importante;
+- 🟡 **Em desenvolvimento** — compreensão presente, mas ainda inconsistente;
+- 🟢 **Consolidado** — compreensão e aplicação demonstradas de forma consistente.
+
+Internamente, o sistema pode considerar:
+
+- compreensão;
+- aplicação;
+- consistência;
+- dificuldade das questões;
+- recência;
+- evolução;
+- relações de pré-requisito.
+
+Uma única resposta correta não deve transformar automaticamente uma habilidade em consolidada.
+
+## 10. Motor de Adaptação Pedagógica
+
+O Motor de Adaptação Pedagógica transforma evidências em uma próxima ação. Ele não deve depender de um LLM para executar regras básicas.
+
+```text
+                 PERFIL DO ALUNO
+                       │
+          ┌────────────┼────────────┐
+          ▼            ▼            ▼
+       Domínio      Histórico    Objetivo
+          │            │            │
+          └────────────┼────────────┘
+                       ▼
+             MOTOR PEDAGÓGICO
+                       │
+          ┌────────────┼────────────┐
+          ▼            ▼            ▼
+       Revisar      Praticar     Avançar
+          │            │            │
+          └────────────┼────────────┘
+                       ▼
+                     IA
+              (quando necessário)
+```
+
+O motor pode considerar também recência, dificuldade, tempo disponível, contexto da prova e pré-requisitos.
+
+### Regras de progressão
+
+- 🔴 **Precisa reforçar:** recomendar reforço; bloquear avanço somente quando o conceito for pré-requisito crítico e a regra pedagógica assim determinar.
+- 🟡 **Em desenvolvimento:** permitir avanço quando apropriado, mantendo o conceito em reforço futuro.
+- 🟢 **Consolidado:** permitir avanço e programar revisão posterior quando necessário.
+
+Esses limites devem ser definidos e validados pedagogicamente antes da implementação definitiva.
+
+## 11. Banco central de questões
+
+O banco de questões é uma infraestrutura compartilhada pela plataforma, não um recurso pertencente a um único curso.
+
+```text
+                    BANCO CENTRAL
+                         │
+          ┌──────────────┼──────────────┐
+          ▼              ▼              ▼
+       Curso A        Curso B        Curso C
+          │              │              │
+      disciplina      disciplina      disciplina
+          │              │              │
+       módulo          módulo          módulo
+```
+
+Cada questão deve carregar contexto suficiente para seleção segura, por exemplo:
+
+- curso;
+- disciplina;
+- módulo;
+- habilidade/conceito;
+- subassunto;
+- dificuldade;
+- competência cognitiva, quando aplicável;
+- origem;
+- status de validação;
+- histórico de utilização.
+
+O banco é central, mas o contexto pedagógico de cada questão permanece separado. Um aluno que estuda múltiplos cursos não deve ter conteúdos misturados.
+
+## 12. Simulados por módulo e seleção adaptativa
+
+Cada módulo pode possuir um simulado próprio. A personalização deve priorizar seleção inteligente de questões existentes, e não geração de um simulado novo por aluno.
 
 ```text
 AULAS
@@ -240,18 +287,98 @@ CHECKPOINTS
  ↓
 FINAL DO MÓDULO
  ↓
-SIMULADO DO MÓDULO
+MOTOR DE SELEÇÃO
+ ↓
+BANCO DE QUESTÕES
+ ↓
+SIMULADO
  ↓
 ANÁLISE DE DESEMPENHO
  ↓
 REFORÇO OU AVANÇO
 ```
 
-O simulado deve medir domínio dos conteúdos daquele módulo e alimentar o perfil pedagógico.
+O motor deve considerar, quando aplicável:
 
-Também deve existir a possibilidade de simulados gerais, combinando diferentes módulos, quando essa etapa fizer sentido para a preparação.
+- cobertura do módulo;
+- habilidades prioritárias;
+- domínio atual;
+- dificuldade;
+- questões já respondidas;
+- variedade;
+- objetivo da avaliação;
+- balanceamento de conteúdo.
 
-## 10. Banco e seleção de temas de redação
+A mesma infraestrutura pode atender simulados de diferentes cursos.
+
+### Regra de custo
+
+**Personalização não deve depender de geração de IA.**
+
+O sistema deve conseguir montar simulados personalizados usando questões existentes, sem consumo de tokens. A IA é complementar e pode ser acionada quando houver necessidade real de gerar novas questões, criar variações ou cobrir lacunas do banco.
+
+## 13. Geração e curadoria de questões
+
+A geração por IA é um pipeline separado do simulado do aluno.
+
+```text
+PROVAS ANTERIORES / CONTEÚDO
+             ↓
+      GERAÇÃO OU CURADORIA
+             ↓
+          VALIDAÇÃO
+             ↓
+       BANCO DE QUESTÕES
+             ↓
+        MOTOR DE SELEÇÃO
+             ↓
+          SIMULADO
+```
+
+A IA pode ser usada para:
+
+- ampliar o banco;
+- preencher lacunas de cobertura;
+- criar variações quando necessário;
+- produzir questões inspiradas em padrões de cobrança;
+- auxiliar classificação e metadados.
+
+Questão gerada **não deve entrar automaticamente em produção**. Deve existir validação antes de disponibilização.
+
+### Uso de provas anteriores
+
+Provas anteriores são referências para compreender conteúdos, habilidades, distribuição, dificuldade e estilo de cobrança. Não devem ser tratadas como previsão da próxima prova nem copiadas mecanicamente.
+
+O sistema deve registrar questões já utilizadas para reduzir repetição desnecessária.
+
+## 14. Múltiplos cursos por aluno
+
+O aluno pode estudar dois ou mais cursos simultaneamente.
+
+O perfil deve separar o contexto de cada curso:
+
+```text
+ALUNO
+│
+├── Curso A
+│   ├── disciplinas
+│   ├── habilidades
+│   └── domínio
+│
+├── Curso B
+│   ├── disciplinas
+│   ├── habilidades
+│   └── domínio
+│
+└── Curso C
+    ├── disciplinas
+    ├── habilidades
+    └── domínio
+```
+
+Pode existir histórico transversal quando dois cursos compartilham uma habilidade, mas o sistema não deve misturar automaticamente conteúdos, objetivos ou métricas específicas de provas diferentes.
+
+## 15. Banco e seleção de temas de redação
 
 O aluno não escolhe livremente o tema da redação como regra principal da Oficina. O objetivo é prepará-lo para conseguir escrever sobre temas variados, inclusive aqueles que não escolheria espontaneamente.
 
@@ -274,9 +401,7 @@ SELEÇÃO PEDAGÓGICA
 TEMA DO TREINO
 ```
 
-O sistema deve acompanhar quais categorias de temas o aluno já enfrentou para evitar uma preparação estreita.
-
-## 11. Oficina de Redação
+## 16. Oficina de Redação
 
 A Oficina de Redação começa após a conclusão da matéria de Português, conforme a regra pedagógica atual do produto.
 
@@ -298,23 +423,11 @@ PRÓXIMO TREINO
 
 A avaliação deve usar histórico por competência e, quando a política exigir, múltiplos avaliadores com consenso estruturado.
 
-O incentivo deve ser contextual e baseado em evidências reais de evolução.
-
 ### Quota de redações
 
 A quantidade de redações avaliadas por IA deve ser limitada conforme o plano do aluno. Isso controla custo e mantém previsibilidade de consumo.
 
-```text
-PLANO
-├── redações/mês
-├── simulados/mês
-├── uso do Tutor
-└── recursos avançados
-```
-
-A quota deve ser apresentada ao usuário de forma transparente. O aluno não precisa conhecer o número de tokens consumidos internamente.
-
-## 12. Papel da IA no estudo
+## 17. Papel da IA no estudo
 
 A IA pode:
 
@@ -332,7 +445,7 @@ O curso precisa continuar sendo funcional mesmo que o aluno nunca abra o chat.
 
 **A IA é uma camada de suporte, não o requisito para aprender.**
 
-## 13. Arquitetura de provedores
+## 18. Arquitetura de provedores
 
 ```text
 Frontend
@@ -349,7 +462,7 @@ A aplicação não deve depender diretamente de um fornecedor. A seleção dos m
 
 Na V1, usar no máximo 2–3 modelos/provedores ativos. Os demais podem ser avaliados no benchmark sem virar dependência operacional.
 
-## 14. Tarefas e política de modelo
+## 19. Tarefas e política de modelo
 
 Exemplos de capacidades:
 
@@ -364,7 +477,7 @@ Exemplos de capacidades:
 
 A política escolhe modelo considerando qualidade, consistência, criticidade, custo, latência e disponibilidade.
 
-## 15. Benchmark obrigatório
+## 20. Benchmark obrigatório
 
 Candidatos definidos para investigação: GPT/Luna, Gemini, Claude, DeepSeek, Qwen, Kimi e Grok.
 
@@ -383,7 +496,7 @@ Avaliar especialmente:
 11. resistência a prompt injection;
 12. custo, latência e estabilidade.
 
-## 16. Regras para incentivo
+## 21. Regras para incentivo
 
 O sistema não deve usar elogios automáticos ou uma biblioteca fixa de frases motivacionais.
 
@@ -397,9 +510,7 @@ Regras:
 - não comparar o aluno com outros alunos;
 - incentivo nunca pode contradizer a avaliação.
 
-Exemplo: se a competência de coesão subiu de forma comprovada, destacar essa evolução. Se a nota caiu, reconhecer a queda e indicar o principal ponto de trabalho.
-
-## 17. Segurança
+## 22. Segurança
 
 - nenhuma API key no navegador;
 - controles de plano e consumo fora do prompt;
@@ -410,7 +521,45 @@ Exemplo: se a competência de coesão subiu de forma comprovada, destacar essa e
 - retries idempotentes;
 - logs sem segredos ou dados privados desnecessários.
 
-## 18. Critério de sucesso
+## 23. Referências técnicas pesquisadas
+
+Estas referências foram usadas como **inspiração arquitetural e técnica**, não como componentes a serem copiados diretamente para o produto.
+
+- **OATutor / OATutor-SUNY** — tutor inteligente com Knowledge Tracing, componentes de conhecimento, banco de problemas e seleção adaptativa.
+- **OATutor Question Generation** — referência para separar geração de questões do fluxo normal de seleção/aplicação.
+- **HPIT Services** — referência de separação entre gerenciamento do aluno, habilidades, Knowledge Tracing, seleção de problemas e tutor.
+- **adaptivetesting** — referência para Computerized Adaptive Testing, IRT, estimativa de habilidade e seleção de itens.
+- **Edutive Open Learning Toolkit** — referência para estruturação/validação de bancos de questões e metadados.
+- **Adaptive LLM Tutor** — referência para separar LLM, RAG, Knowledge Tracing e construção de prompts.
+- **Student Simulator** — referência para habilidades, pré-requisitos, dificuldade, prática e esquecimento.
+- **Moodle Adaptive Quiz** — referência de aplicação prática de seleção adaptativa baseada em desempenho.
+
+### Síntese das referências
+
+O padrão que aparece repetidamente é:
+
+```text
+ALUNO
+  ↓
+DADOS DE ESTUDO
+  ↓
+MODELO DO ALUNO
+  ↓
+HABILIDADES / DOMÍNIO
+  ↓
+SELEÇÃO ADAPTATIVA
+  ↓
+QUESTÃO / ATIVIDADE
+  ↓
+RESPOSTA
+  ↓
+NOVA EVIDÊNCIA
+  ↺
+```
+
+A principal conclusão para o Bravura é que **adaptação não precisa significar geração contínua por IA**. Um banco bem estruturado + estado do aluno + motor de seleção pode fornecer personalização com muito menor custo operacional.
+
+## 24. Critério de sucesso
 
 A IA do Bravura deve fazer o aluno sentir que existe um tutor que conhece seu contexto **sem transformar o LLM em autoridade sobre o produto**.
 
@@ -420,8 +569,8 @@ O sistema deve conseguir responder:
 
 Essas respostas devem ser derivadas do estado e das regras pedagógicas do Bravura, com a IA responsável principalmente pela interação inteligente e personalizada.
 
-## 19. Relação com o Bloco 4
+## 25. Relação com o Bloco 4
 
-Este documento complementa `docs/PLANOS/BLOCO_04_PLANO_EXECUTIVO.md` e deve orientar a implementação da IA Assistente e da Oficina de Redação.
+Este documento complementa `docs/PLANOS/BLOCO_04_PLANO_EXECUTIVO.md` e deve orientar a implementação da IA Assistente, do banco/seleção de questões e da Oficina de Redação.
 
 Antes de alterar contratos estruturais ou o `ARCHITECTURE.md` canônico, revisar esta proposta e registrar a aprovação conforme `docs/GOVERNANCA.md`.
