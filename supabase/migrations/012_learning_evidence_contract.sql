@@ -1,6 +1,7 @@
 -- BRAVURA MILITAR — MIGRATION 012
--- Ajuste mínimo do contrato de evidência para revisões SRS.
--- A unicidade de learning_evidence já é garantida pela migration 009.
+-- Ajuste do contrato de evidência para revisões SRS.
+-- A migration 011 tornou learning_evidence append-only; portanto esta função
+-- registra cada revisão como um novo evento, sem ON CONFLICT.
 
 CREATE OR REPLACE FUNCTION public.record_flashcard_learning_evidence(
     p_user_id UUID,
@@ -51,12 +52,7 @@ BEGIN
             'srs_rating', p_result
         ),
         timezone('utc'::text, now())
-    )
-    ON CONFLICT (user_id, skill_id, activity_type, activity_id)
-    DO UPDATE SET
-        result = EXCLUDED.result,
-        metadata = EXCLUDED.metadata,
-        created_at = EXCLUDED.created_at;
+    );
 
     PERFORM public.recalculate_skill_mastery(p_user_id, v_skill_id);
 END;
