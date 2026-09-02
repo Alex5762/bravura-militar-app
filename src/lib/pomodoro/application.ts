@@ -1,7 +1,4 @@
-import {
-  calculateElapsedSeconds,
-  resolveFocusSession,
-} from "@/lib/pomodoro/domain";
+import { calculateElapsedSeconds } from "@/lib/pomodoro/domain";
 import type {
   CreateStudySessionInput,
   StudySession,
@@ -46,19 +43,16 @@ function buildInput(
 ): CreateStudySessionInput {
   const startedAt = normalizeDate(input.startedAt);
   const endedAt = normalizeDate(input.endedAt);
-  const elapsed = calculateElapsedSeconds(startedAt, endedAt);
-  const resolved = resolveFocusSession(elapsed);
+
+  // A duração continua sendo derivada pelo repository/server a partir dos timestamps.
+  // O status representa explicitamente a intenção do caso de uso.
+  calculateElapsedSeconds(startedAt, endedAt);
 
   return {
     startedAt,
     endedAt,
     moduleId: input.moduleId ?? null,
-    // O repository/server deve usar os timestamps como fonte de verdade.
-    // forceStatus documenta a intenção do caso de uso; a persistência deve
-    // continuar protegida pelas regras de domínio/banco.
-    ...(forceStatus === "interrupted" || resolved.status === "interrupted"
-      ? {}
-      : {}),
+    status: forceStatus,
   };
 }
 
