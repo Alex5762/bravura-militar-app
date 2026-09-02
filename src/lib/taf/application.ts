@@ -16,17 +16,16 @@ import {
   getEvolutionSeries,
 } from "./domain";
 import {
-  getAllTafProfiles,
   getTafProfileById,
   findMatchingTafProfile,
   getTafTests,
   getTafCriteria,
   getUserTafResults,
+  getAuthenticatedTafUserId,
 } from "./repository";
 
 /**
  * Monta o View Model do Centro TAF a partir dos dados do repositório e das regras puras de domínio.
- * Função pura e determinística.
  */
 export function buildTafDashboardViewModel(
   profile: TafProfile | null,
@@ -68,11 +67,8 @@ export function buildTafDashboardViewModel(
     const gap = getGap(best, criterion);
     const met = isCriterionMet(best, criterion);
 
-    if (met === true) {
-      criteriaMetCount += 1;
-    }
+    if (met === true) criteriaMetCount += 1;
 
-    // Penúltimo resultado para cálculo da tendência imediata
     let previous: TafResult | null = null;
     if (testResults.length >= 2) {
       const sortedDesc = [...testResults].sort((a, b) => {
@@ -85,8 +81,6 @@ export function buildTafDashboardViewModel(
 
     const trend = getTrend(previous, latest, direction);
     const evolutionSeries = getEvolutionSeries(testResults, targetValue);
-
-    // Histórico ordenado do mais recente ao mais antigo
     const history = [...testResults].sort((a, b) => {
       const timeA = new Date(a.recorded_at || a.created_at || 0).getTime();
       const timeB = new Date(b.recorded_at || b.created_at || 0).getTime();
@@ -116,11 +110,10 @@ export function buildTafDashboardViewModel(
 }
 
 /**
- * Orquestrador da aplicação que busca os dados do repositório e compõe o ViewModel.
- * Sem fallback arbitrário de perfil.
+ * Orquestra o dashboard. A autenticação é resolvida pelo Repository;
+ * a UI não precisa fornecer um userId arbitrário.
  */
 export async function loadTafDashboardData(
-  userId: string,
   targetExam?: string,
   profileId?: string
 ): Promise<TafDashboardViewModel> {
@@ -134,7 +127,6 @@ export async function loadTafDashboardData(
     profile = await findMatchingTafProfile(targetExam);
   }
 
-  // Sem matching seguro de perfil, não define perfil arbitrário
   if (!profile) {
     return {
       profile: null,
@@ -146,6 +138,7 @@ export async function loadTafDashboardData(
 
   const tests = await getTafTests(profile.id);
   const testIds = tests.map((t) => t.id);
+  const userId = await getAuthenticatedTafUserId();
 
   const [criteria, results] = await Promise.all([
     getTafCriteria(testIds),
