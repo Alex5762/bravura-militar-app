@@ -370,3 +370,5 @@ export interface AIChatContext {
   lessonTitle?: string;
   questionStatement?: string;
 }
+
+export * from './taf';
