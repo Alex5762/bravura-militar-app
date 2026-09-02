@@ -140,6 +140,7 @@ export async function getTafCriteria(tafTestIds: string[]): Promise<TafCriterion
 /**
  * Busca o histórico de resultados do aluno para os testes informados.
  * Isolamento rigoroso por user_id.
+ * Ordenação determinística: realização primeiro, inserção como desempate.
  */
 export async function getUserTafResults(
   userId: string,
@@ -152,7 +153,8 @@ export async function getUserTafResults(
     .from("taf_results")
     .select("id, user_id, taf_test_id, attempt_number, value, recorded_at, source, notes, created_at")
     .eq("user_id", userId)
-    .order("recorded_at", { ascending: false });
+    .order("recorded_at", { ascending: false })
+    .order("created_at", { ascending: false });
 
   if (tafTestIds && tafTestIds.length > 0) {
     query = query.in("taf_test_id", tafTestIds);
