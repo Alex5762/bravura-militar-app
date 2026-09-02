@@ -14,9 +14,9 @@ export async function getAllTafProfiles(): Promise<TafProfile[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("taf_profiles")
-    .select("*")
-    .eq("is_active", true)
-    .order("name", { ascending: true });
+    .select("id, target_exam, edital, profile_name, sex, category, age_min, age_max, active, created_at")
+    .eq("active", true)
+    .order("profile_name", { ascending: true });
 
   if (error) {
     console.error("Erro ao carregar perfis de TAF:", error);
@@ -27,68 +27,69 @@ export async function getAllTafProfiles(): Promise<TafProfile[]> {
 }
 
 /**
- * Busca o perfil de TAF correspondente ao concurso e gênero do aluno.
- * Se não encontrar correspondência exata, busca o perfil padrão 'GERAL'.
+ * Busca um perfil específico de TAF por seu ID único.
  */
-export async function getActiveTafProfile(
-  targetExam?: string,
-  gender: string = "masculino"
-): Promise<TafProfile | null> {
+export async function getTafProfileById(profileId: string): Promise<TafProfile | null> {
+  if (!profileId) return null;
+
   const supabase = createClient();
+  const { data, error } = await supabase
+    .from("taf_profiles")
+    .select("id, target_exam, edital, profile_name, sex, category, age_min, age_max, active, created_at")
+    .eq("id", profileId)
+    .eq("active", true)
+    .maybeSingle();
 
-  if (targetExam) {
-    const { data: exactProfile } = await supabase
-      .from("taf_profiles")
-      .select("*")
-      .eq("target_exam", targetExam)
-      .eq("gender", gender)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (exactProfile) return exactProfile as TafProfile;
-
-    // Tenta unissex para o mesmo concurso
-    const { data: unisexProfile } = await supabase
-      .from("taf_profiles")
-      .select("*")
-      .eq("target_exam", targetExam)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (unisexProfile) return unisexProfile as TafProfile;
+  if (error) {
+    console.error("Erro ao buscar perfil de TAF por ID:", error);
+    return null;
   }
 
-  // Fallback para perfil GERAL
-  const { data: generalProfile } = await supabase
-    .from("taf_profiles")
-    .select("*")
-    .eq("target_exam", "GERAL")
-    .eq("is_active", true)
-    .maybeSingle();
-
-  if (generalProfile) return generalProfile as TafProfile;
-
-  // Qualquer primeiro perfil ativo
-  const { data: firstProfile } = await supabase
-    .from("taf_profiles")
-    .select("*")
-    .eq("is_active", true)
-    .limit(1)
-    .maybeSingle();
-
-  return (firstProfile || null) as TafProfile | null;
+  return (data || null) as TafProfile | null;
 }
 
 /**
- * Busca todos os testes físicos associados a um perfil de TAF.
+ * Busca o perfil de TAF do aluno através de correspondência determinística
+ * (ex: target_exam e sexo informados). Sem fallback perigoso.
  */
-export async function getTafTests(profileId: string): Promise<TafTest[]> {
+export async function findMatchingTafProfile(
+  targetExam?: string,
+  sex?: string
+): Promise<TafProfile | null> {
+  if (!targetExam) return null;
+
+  const supabase = createClient();
+  let query = supabase
+    .from("taf_profiles")
+    .select("id, target_exam, edital, profile_name, sex, category, age_min, age_max, active, created_at")
+    .eq("target_exam", targetExam)
+    .eq("active", true);
+
+  if (sex) {
+    query = query.eq("sex", sex);
+  }
+
+  const { data, error } = await query.maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return data as TafProfile;
+}
+
+/**
+ * Busca todos os testes físicos associados a um perfil de TAF canônico.
+ */
+export async function getTafTests(tafProfileId: string): Promise<TafTest[]> {
+  if (!tafProfileId) return [];
+
   const supabase = createClient();
   const { data, error } = await supabase
     .from("taf_tests")
-    .select("*")
-    .eq("profile_id", profileId)
-    .order("order_index", { ascending: true });
+    .select("id, taf_profile_id, name, metric_type, unit, attempts_allowed, time_limit_seconds, sort_order, created_at")
+    .eq("taf_profile_id", tafProfileId)
+    .order("sort_order", { ascending: true });
 
   if (error) {
     console.error("Erro ao buscar testes de TAF:", error);
@@ -101,14 +102,14 @@ export async function getTafTests(profileId: string): Promise<TafTest[]> {
 /**
  * Busca os critérios oficiais para uma lista de IDs de testes físicos.
  */
-export async function getTafCriteria(testIds: string[]): Promise<TafCriterion[]> {
-  if (!testIds || testIds.length === 0) return [];
+export async function getTafCriteria(tafTestIds: string[]): Promise<TafCriterion[]> {
+  if (!tafTestIds || tafTestIds.length === 0) return [];
 
   const supabase = createClient();
   const { data, error } = await supabase
     .from("taf_criteria")
-    .select("*")
-    .in("test_id", testIds);
+    .select("id, taf_test_id, minimum_value, maximum_value, direction, notes, created_at")
+    .in("taf_test_id", tafTestIds);
 
   if (error) {
     console.error("Erro ao buscar critérios de TAF:", error);
@@ -120,22 +121,23 @@ export async function getTafCriteria(testIds: string[]): Promise<TafCriterion[]>
 
 /**
  * Busca o histórico de resultados do aluno para os testes informados.
+ * Isolamento rigoroso por user_id.
  */
 export async function getUserTafResults(
   userId: string,
-  testIds?: string[]
+  tafTestIds?: string[]
 ): Promise<TafResult[]> {
   if (!userId) return [];
 
   const supabase = createClient();
   let query = supabase
     .from("taf_results")
-    .select("*")
+    .select("id, user_id, taf_test_id, attempt_number, value, recorded_at, source, notes, created_at")
     .eq("user_id", userId)
     .order("recorded_at", { ascending: false });
 
-  if (testIds && testIds.length > 0) {
-    query = query.in("test_id", testIds);
+  if (tafTestIds && tafTestIds.length > 0) {
+    query = query.in("taf_test_id", tafTestIds);
   }
 
   const { data, error } = await query;
@@ -151,6 +153,7 @@ export async function getUserTafResults(
 /**
  * Registra manualmente um novo resultado de teste físico para o aluno autenticado.
  * A persistência define 'source = manual' obrigatoriamente.
+ * Contrato append-only.
  */
 export async function createTafResult(
   userId: string,
@@ -169,14 +172,14 @@ export async function createTafResult(
     .from("taf_results")
     .insert({
       user_id: userId,
-      test_id: input.testId,
+      taf_test_id: input.tafTestId,
       value: input.value,
       attempt_number: input.attemptNumber || 1,
       source: "manual",
       notes: input.notes?.trim() || null,
       recorded_at: recordedAt,
     })
-    .select("*")
+    .select("id, user_id, taf_test_id, attempt_number, value, recorded_at, source, notes, created_at")
     .single();
 
   if (error || !data) {
@@ -185,26 +188,4 @@ export async function createTafResult(
   }
 
   return data as TafResult;
-}
-
-/**
- * Exclui um resultado registrado pelo próprio aluno.
- */
-export async function deleteTafResult(
-  userId: string,
-  resultId: string
-): Promise<void> {
-  if (!userId || !resultId) return;
-
-  const supabase = createClient();
-  const { error } = await supabase
-    .from("taf_results")
-    .delete()
-    .eq("id", resultId)
-    .eq("user_id", userId);
-
-  if (error) {
-    console.error("Erro ao excluir resultado de TAF:", error);
-    throw new Error("Falha ao remover resultado.");
-  }
 }

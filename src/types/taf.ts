@@ -1,54 +1,55 @@
-export type TafTargetExam = 'ESA' | 'EsPCEx' | 'EEAr' | 'PM' | 'CBM' | 'GERAL';
-export type TafGender = 'masculino' | 'feminino' | 'unissex';
-export type TafCategory = 'corrida' | 'flexao' | 'abdominal' | 'barra' | 'natacao' | 'salto' | 'outro';
+export type TafTargetExam = 'ESA' | 'EsPCEx' | 'EEAr' | 'PM' | 'CBM' | 'GERAL' | string;
+export type TafSex = 'masculino' | 'feminino' | 'unissex' | string;
 export type TafMetricType = 'repetitions' | 'distance' | 'time';
 export type TafUnit = 'repetitions' | 'meters' | 'seconds';
 export type TafDirection = 'minimum' | 'maximum';
-export type TafResultSource = 'manual' | 'official';
+export type TafResultSource = 'manual' | 'watch' | 'external_app' | 'official_test';
 export type TafTrend = 'improving' | 'declining' | 'stable' | 'unavailable';
 
 export interface TafProfile {
   id: string;
-  target_exam: TafTargetExam;
-  gender: TafGender;
-  name: string;
-  description?: string | null;
-  is_active: boolean;
+  target_exam: string;
+  edital?: string | null;
+  profile_name: string;
+  sex: string;
+  category?: string | null;
+  age_min?: number | null;
+  age_max?: number | null;
+  active: boolean;
   created_at?: string;
 }
 
 export interface TafTest {
   id: string;
-  profile_id: string;
+  taf_profile_id: string;
   name: string;
-  category: TafCategory;
   metric_type: TafMetricType;
   unit: TafUnit;
-  direction: TafDirection;
-  order_index: number;
   attempts_allowed: number;
-  execution_instructions?: string | null;
+  time_limit_seconds?: number | null;
+  sort_order: number;
   created_at?: string;
 }
 
 export interface TafCriterion {
   id: string;
-  test_id: string;
-  target_value: number;
-  min_value?: number | null;
-  description?: string | null;
+  taf_test_id: string;
+  minimum_value?: number | null;
+  maximum_value?: number | null;
+  direction: TafDirection;
+  notes?: string | null;
   created_at?: string;
 }
 
 export interface TafResult {
   id: string;
   user_id: string;
-  test_id: string;
-  value: number;
+  taf_test_id: string;
   attempt_number: number;
+  value: number;
+  recorded_at: string;
   source: TafResultSource;
   notes?: string | null;
-  recorded_at: string;
   created_at?: string;
 }
 
@@ -59,6 +60,7 @@ export interface TafEvolutionPoint {
   value: number;
   formattedValue: string;
   attemptNumber: number;
+  source: TafResultSource;
   notes?: string | null;
   targetValue?: number;
 }
@@ -66,10 +68,11 @@ export interface TafEvolutionPoint {
 export interface TafTestSummary {
   test: TafTest;
   target: TafCriterion | null;
+  targetValue: number | null;
   latestResult: TafResult | null;
   bestResult: TafResult | null;
   gap: number | null;
-  criterionMet: boolean;
+  criterionMet: boolean | null;
   trend: TafTrend;
   history: TafResult[];
   evolutionSeries: TafEvolutionPoint[];
@@ -83,7 +86,7 @@ export interface TafDashboardViewModel {
 }
 
 export interface CreateTafResultInput {
-  testId: string;
+  tafTestId: string;
   value: number;
   recordedAt?: string;
   attemptNumber?: number;

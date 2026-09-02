@@ -63,7 +63,7 @@ export function TafResultModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          testId: currentTest.id,
+          tafTestId: currentTest.id,
           value: numericValue,
           attemptNumber,
           recordedAt: new Date(recordedDate).toISOString(),
@@ -209,7 +209,7 @@ export function TafResultModal({
               >
                 {Array.from({ length: currentTest?.attempts_allowed || 2 }, (_, i) => i + 1).map((num) => (
                   <option key={num} value={num}>
-                    {num}ª tentativa oficial
+                    {num}ª tentativa
                   </option>
                 ))}
               </select>
@@ -227,7 +227,7 @@ export function TafResultModal({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ex: Treino em pista de atletismo, clima quente, 1º simulação"
+              placeholder="Ex: Treino em pista de atletismo, clima quente"
               className="w-full px-3.5 py-2.5 rounded-xl bg-gray-900 border border-gray-800 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-amber-500/50"
             />
           </div>

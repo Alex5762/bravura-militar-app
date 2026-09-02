@@ -9,21 +9,23 @@ import {
 import {
   getLatestResult,
   getBestResult,
+  getTargetValue,
   getGap,
   isCriterionMet,
   getTrend,
   getEvolutionSeries,
 } from "./domain";
 import {
-  getActiveTafProfile,
   getAllTafProfiles,
+  getTafProfileById,
+  findMatchingTafProfile,
   getTafTests,
   getTafCriteria,
   getUserTafResults,
 } from "./repository";
 
 /**
- * Monta o View Model completo do Centro TAF a partir dos dados do banco e das regras de domínio.
+ * Monta o View Model do Centro TAF a partir dos dados do repositório e das regras puras de domínio.
  * Função pura e determinística.
  */
 export function buildTafDashboardViewModel(
@@ -43,14 +45,14 @@ export function buildTafDashboardViewModel(
 
   const criteriaMap = new Map<string, TafCriterion>();
   for (const c of criteria) {
-    criteriaMap.set(c.test_id, c);
+    criteriaMap.set(c.taf_test_id, c);
   }
 
   const resultsByTest = new Map<string, TafResult[]>();
   for (const res of results) {
-    const list = resultsByTest.get(res.test_id) || [];
+    const list = resultsByTest.get(res.taf_test_id) || [];
     list.push(res);
-    resultsByTest.set(res.test_id, list);
+    resultsByTest.set(res.taf_test_id, list);
   }
 
   let criteriaMetCount = 0;
@@ -58,13 +60,15 @@ export function buildTafDashboardViewModel(
   const testSummaries: TafTestSummary[] = tests.map((test) => {
     const testResults = resultsByTest.get(test.id) || [];
     const criterion = criteriaMap.get(test.id) || null;
+    const direction = criterion?.direction || (test.metric_type === "time" ? "maximum" : "minimum");
 
+    const targetValue = getTargetValue(criterion);
     const latest = getLatestResult(testResults);
-    const best = getBestResult(testResults, test.direction);
-    const gap = getGap(best, criterion, test.direction);
-    const met = isCriterionMet(best, criterion, test.direction);
+    const best = getBestResult(testResults, direction);
+    const gap = getGap(best, criterion);
+    const met = isCriterionMet(best, criterion);
 
-    if (met) {
+    if (met === true) {
       criteriaMetCount += 1;
     }
 
@@ -79,8 +83,8 @@ export function buildTafDashboardViewModel(
       previous = sortedDesc[1] || null;
     }
 
-    const trend = getTrend(previous, latest, test.direction);
-    const evolutionSeries = getEvolutionSeries(testResults, criterion?.target_value);
+    const trend = getTrend(previous, latest, direction);
+    const evolutionSeries = getEvolutionSeries(testResults, targetValue);
 
     // Histórico ordenado do mais recente ao mais antigo
     const history = [...testResults].sort((a, b) => {
@@ -92,6 +96,7 @@ export function buildTafDashboardViewModel(
     return {
       test,
       target: criterion,
+      targetValue,
       latestResult: latest,
       bestResult: best,
       gap,
@@ -112,6 +117,7 @@ export function buildTafDashboardViewModel(
 
 /**
  * Orquestrador da aplicação que busca os dados do repositório e compõe o ViewModel.
+ * Sem fallback arbitrário de perfil.
  */
 export async function loadTafDashboardData(
   userId: string,
@@ -121,14 +127,14 @@ export async function loadTafDashboardData(
   let profile: TafProfile | null = null;
 
   if (profileId) {
-    const allProfiles = await getAllTafProfiles();
-    profile = allProfiles.find((p) => p.id === profileId) || null;
+    profile = await getTafProfileById(profileId);
   }
 
-  if (!profile) {
-    profile = await getActiveTafProfile(targetExam);
+  if (!profile && targetExam) {
+    profile = await findMatchingTafProfile(targetExam);
   }
 
+  // Sem matching seguro de perfil, não define perfil arbitrário
   if (!profile) {
     return {
       profile: null,

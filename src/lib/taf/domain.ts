@@ -49,40 +49,62 @@ export function getBestResult(
 }
 
 /**
+ * Deriva o valor da meta oficial a partir do critério canônico.
+ * - Para direction 'minimum': minimum_value
+ * - Para direction 'maximum': maximum_value
+ */
+export function getTargetValue(criterion: TafCriterion | null): number | null {
+  if (!criterion) return null;
+
+  if (criterion.direction === "minimum") {
+    return criterion.minimum_value ?? null;
+  } else {
+    return criterion.maximum_value ?? null;
+  }
+}
+
+/**
  * Calcula a distância restante até o critério oficial.
+ * - Para minimum: max(target - best, 0)
+ * - Para maximum: max(best - target, 0)
  * - Se a meta foi atingida ou superada: gap = 0.
  * - Se não há critério ou não há resultados: gap = null.
  */
 export function getGap(
   bestResult: TafResult | null,
-  criterion: TafCriterion | null,
-  direction: TafDirection
+  criterion: TafCriterion | null
 ): number | null {
   if (!criterion || bestResult === null) return null;
 
-  if (direction === "minimum") {
-    if (bestResult.value >= criterion.target_value) return 0;
-    return Number((criterion.target_value - bestResult.value).toFixed(2));
+  const target = getTargetValue(criterion);
+  if (target === null || target === undefined) return null;
+
+  if (criterion.direction === "minimum") {
+    const diff = target - bestResult.value;
+    return Math.max(0, Number(diff.toFixed(2)));
   } else {
-    if (bestResult.value <= criterion.target_value) return 0;
-    return Number((bestResult.value - criterion.target_value).toFixed(2));
+    const diff = bestResult.value - target;
+    return Math.max(0, Number(diff.toFixed(2)));
   }
 }
 
 /**
  * Determina se o critério oficial foi atingido com base no melhor resultado.
+ * Retorna null se não houver critério ou resultado.
  */
 export function isCriterionMet(
   bestResult: TafResult | null,
-  criterion: TafCriterion | null,
-  direction: TafDirection
-): boolean {
-  if (!bestResult || !criterion) return false;
+  criterion: TafCriterion | null
+): boolean | null {
+  if (!bestResult || !criterion) return null;
 
-  if (direction === "minimum") {
-    return bestResult.value >= criterion.target_value;
+  const target = getTargetValue(criterion);
+  if (target === null || target === undefined) return null;
+
+  if (criterion.direction === "minimum") {
+    return bestResult.value >= target;
   } else {
-    return bestResult.value <= criterion.target_value;
+    return bestResult.value <= target;
   }
 }
 
@@ -156,7 +178,7 @@ export function parseTimeToSeconds(input: string | number): number {
 }
 
 /**
- * Converte segundos em formato legível de tempo (ex: "12:30", "08:15" ou "8.5s").
+ * Converte segundos em formato legível de tempo (ex: "12:30", "08:15" ou "8.50s").
  */
 export function formatSecondsToTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
@@ -197,7 +219,7 @@ export function formatMetricValue(
  */
 export function getEvolutionSeries(
   results: TafResult[],
-  targetValue?: number
+  targetValue?: number | null
 ): TafEvolutionPoint[] {
   if (!results || results.length === 0) return [];
 
@@ -221,8 +243,9 @@ export function getEvolutionSeries(
       value: res.value,
       formattedValue: `${res.value}`,
       attemptNumber: res.attempt_number,
+      source: res.source,
       notes: res.notes,
-      targetValue,
+      targetValue: targetValue ?? undefined,
     };
   });
 }
@@ -234,7 +257,7 @@ export function validateTafResultInput(
   input: CreateTafResultInput,
   test: TafTest
 ): { valid: boolean; error?: string } {
-  if (!input.testId || input.testId !== test.id) {
+  if (!input.tafTestId || input.tafTestId !== test.id) {
     return { valid: false, error: "Teste físico inválido ou não selecionado." };
   }
 
@@ -250,14 +273,14 @@ export function validateTafResultInput(
   if (attemptNumber > test.attempts_allowed) {
     return {
       valid: false,
-      error: `Este teste permite no máximo ${test.attempts_allowed} tentativa(s) oficial(is).`,
+      error: `Este teste permite no máximo ${test.attempts_allowed} tentativa(s).`,
     };
   }
 
   if (input.recordedAt) {
     const parsedDate = new Date(input.recordedAt);
     if (isNaN(parsedDate.getTime())) {
-      return { valid: false, error: "Data do treino/teste inválida." };
+      return { valid: false, error: "Data da atividade física inválida." };
     }
   }
 

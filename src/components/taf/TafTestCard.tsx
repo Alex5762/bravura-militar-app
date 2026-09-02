@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { TafTestSummary } from "@/types/taf";
-import { formatMetricValue, formatSecondsToTime } from "@/lib/taf/domain";
+import { formatMetricValue } from "@/lib/taf/domain";
 import { TafEvolutionChart } from "./TafEvolutionChart";
 import {
-  Dumbbell,
   Target,
   Trophy,
   History,
@@ -17,7 +16,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
-  Trash2,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -25,17 +23,14 @@ import {
 interface TafTestCardProps {
   summary: TafTestSummary;
   onOpenRecordModal: (testId: string) => void;
-  onDeleteResult: (resultId: string) => Promise<void>;
 }
 
 export function TafTestCard({
   summary,
   onOpenRecordModal,
-  onDeleteResult,
 }: TafTestCardProps) {
-  const { test, target, latestResult, bestResult, gap, criterionMet, trend, history, evolutionSeries } = summary;
+  const { test, target, targetValue, latestResult, bestResult, gap, criterionMet, trend, history, evolutionSeries } = summary;
   const [showHistory, setShowHistory] = useState(false);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
 
   const getTrendBadge = () => {
     switch (trend) {
@@ -70,13 +65,16 @@ export function TafTestCard({
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Deseja realmente remover este registro de treino?")) return;
-    setIsDeleting(id);
-    try {
-      await onDeleteResult(id);
-    } finally {
-      setIsDeleting(null);
+  const getSourceLabel = (source: string) => {
+    switch (source) {
+      case "watch":
+        return "Smartwatch";
+      case "external_app":
+        return "App externo";
+      case "official_test":
+        return "Teste oficial";
+      default:
+        return "Registro manual";
     }
   };
 
@@ -87,7 +85,7 @@ export function TafTestCard({
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-gray-900 border border-gray-800 text-amber-400">
-              {test.category}
+              {test.metric_type === "repetitions" ? "Repetições" : test.metric_type === "distance" ? "Distância" : "Tempo"}
             </span>
             {getTrendBadge()}
           </div>
@@ -100,7 +98,7 @@ export function TafTestCard({
           className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-lg shadow-amber-950/30 flex-shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Registrar Treino</span>
+          <span>Registrar Desempenho</span>
         </button>
       </div>
 
@@ -110,13 +108,13 @@ export function TafTestCard({
         <div className="p-3.5 rounded-2xl bg-gray-900/70 border border-gray-800 space-y-1">
           <div className="flex items-center gap-1 text-gray-400 font-semibold">
             <Target className="w-3.5 h-3.5 text-amber-400" />
-            <span>Meta do Edital</span>
+            <span>Índice do Edital</span>
           </div>
           <p className="text-sm sm:text-base font-extrabold text-white">
-            {target ? formatMetricValue(target.target_value, test.metric_type, test.unit) : "Sem meta definida"}
+            {targetValue !== null ? formatMetricValue(targetValue, test.metric_type, test.unit) : "Sem critério definido"}
           </p>
           <span className="text-[10px] text-gray-500 block truncate">
-            {target?.description || "Critério mínimo oficial"}
+            {target?.notes || (targetValue !== null ? "Critério oficial" : "Aguardando cadastro")}
           </span>
         </div>
 
@@ -144,14 +142,14 @@ export function TafTestCard({
             {bestResult ? formatMetricValue(bestResult.value, test.metric_type, test.unit) : "—"}
           </p>
           <span className="text-[10px] text-gray-500 block truncate">
-            {bestResult ? `Tentativa ${bestResult.attempt_number}` : "Nenhum registro"}
+            {bestResult ? `${bestResult.attempt_number}ª tentativa (${getSourceLabel(bestResult.source)})` : "Nenhum registro"}
           </span>
         </div>
 
         {/* Gap até a Meta */}
         <div
           className={`p-3.5 rounded-2xl border space-y-1 ${
-            criterionMet
+            criterionMet === true
               ? "bg-emerald-500/10 border-emerald-500/30"
               : gap !== null
               ? "bg-gray-900/70 border-gray-800"
@@ -159,50 +157,42 @@ export function TafTestCard({
           }`}
         >
           <div className="flex items-center gap-1 font-semibold text-gray-400">
-            {criterionMet ? (
+            {criterionMet === true ? (
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
               <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
             )}
-            <span className={criterionMet ? "text-emerald-400" : "text-gray-300"}>
-              {criterionMet ? "Status Oficial" : "Distância da Meta"}
+            <span className={criterionMet === true ? "text-emerald-400" : "text-gray-300"}>
+              {criterionMet === true ? "Atingimento da Meta" : "Distância da Meta"}
             </span>
           </div>
           <p
             className={`text-sm sm:text-base font-extrabold ${
-              criterionMet ? "text-emerald-400" : "text-white"
+              criterionMet === true ? "text-emerald-400" : "text-white"
             }`}
           >
-            {criterionMet
-              ? "Meta Atingida 🎉"
+            {criterionMet === true
+              ? "Meta Atingida"
               : gap !== null
               ? `Faltam ${formatMetricValue(gap, test.metric_type, test.unit)}`
               : "Sem dados"}
           </p>
           <span className="text-[10px] text-gray-500 block truncate">
-            {criterionMet ? "Dentro do índice do edital" : "Distância real até o corte"}
+            {criterionMet === true ? "Dentro do índice cadastrado" : "Distância calculada até o critério"}
           </span>
         </div>
       </div>
-
-      {/* Instruções de Execução se existirem */}
-      {test.execution_instructions && (
-        <div className="p-3 rounded-2xl bg-gray-950/60 border border-gray-800/80 text-[11px] text-gray-400 leading-relaxed">
-          <span className="font-bold text-gray-300">Padrão de Execução: </span>
-          {test.execution_instructions}
-        </div>
-      )}
 
       {/* Gráfico de Evolução */}
       <TafEvolutionChart
         data={evolutionSeries}
         metricType={test.metric_type}
         unit={test.unit}
-        targetValue={target?.target_value}
+        targetValue={targetValue}
         testName={test.name}
       />
 
-      {/* Botão e Gaveta de Histórico Completo */}
+      {/* Botão e Gaveta de Histórico Completo (Append-only: sem botão de exclusão) */}
       {history.length > 0 && (
         <div className="pt-2 border-t border-gray-800/60 space-y-3">
           <button
@@ -231,7 +221,7 @@ export function TafTestCard({
                           {formatMetricValue(res.value, test.metric_type, test.unit)}
                         </span>
                         <span className="text-[10px] text-gray-500">
-                          ({res.attempt_number}ª tentativa · {res.source === "manual" ? "manual" : "oficial"})
+                          ({res.attempt_number}ª tentativa · {getSourceLabel(res.source)})
                         </span>
                       </div>
                       <div className="text-[11px] text-gray-400 truncate">
@@ -239,17 +229,6 @@ export function TafTestCard({
                         {res.notes && <span className="ml-2 text-gray-500 italic">— "{res.notes}"</span>}
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      disabled={isDeleting === res.id}
-                      onClick={() => handleDelete(res.id)}
-                      className="text-gray-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-gray-800 transition disabled:opacity-50"
-                      title="Excluir este registro"
-                      aria-label="Excluir registro"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
                   </div>
                 ))}
               </div>

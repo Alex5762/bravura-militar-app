@@ -21,9 +21,9 @@ export function TafEmptyState({
         <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto">
           <ShieldAlert className="w-7 h-7" />
         </div>
-        <h3 className="text-lg font-bold text-white">Nenhum perfil de TAF selecionado</h3>
+        <h3 className="text-lg font-bold text-white">Nenhum perfil TAF configurado</h3>
         <p className="text-xs text-gray-400 leading-relaxed">
-          {message || "Selecione um edital ou concurso militar no cabeçalho acima para carregar as provas físicas correspondentes."}
+          {message || "Nenhum perfil de edital militar foi encontrado para este filtro. Selecione um perfil disponível ou aguarde o cadastro oficial dos índices deste concurso."}
         </p>
       </div>
     );
@@ -51,7 +51,7 @@ export function TafEmptyState({
         </div>
         <h3 className="text-lg font-bold text-white">Ocorreu um erro ao carregar os dados</h3>
         <p className="text-xs text-red-300 leading-relaxed">
-          {message || "Não foi possível sincronizar suas informações do Centro TAF. Tente novamente."}
+          {message || "Não foi possível carregar as informações do Centro TAF. Tente novamente."}
         </p>
         {onAction && (
           <button
@@ -71,9 +71,9 @@ export function TafEmptyState({
       <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto">
         <Dumbbell className="w-7 h-7" />
       </div>
-      <h3 className="text-lg font-bold text-white">Nenhum treino registrado ainda</h3>
+      <h3 className="text-lg font-bold text-white">Nenhum registro de atividade física</h3>
       <p className="text-xs text-gray-400 leading-relaxed">
-        {message || "Você ainda não registrou nenhum desempenho para os testes físicos deste edital. Registre seu primeiro treino para acompanhar sua evolução e distância até o critério oficial."}
+        {message || "Você ainda não registrou nenhum desempenho para os testes físicos deste edital. Registre seu primeiro resultado para acompanhar sua evolução e distância calculada até os índices oficiais."}
       </p>
       {onAction && (
         <button
@@ -82,7 +82,7 @@ export function TafEmptyState({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-lg shadow-amber-950/40"
         >
           <Plus className="w-4 h-4" />
-          <span>{actionLabel || "Registrar Primeiro Treino"}</span>
+          <span>{actionLabel || "Registrar Desempenho"}</span>
         </button>
       )}
     </div>

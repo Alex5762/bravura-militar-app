@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getLatestResult,
   getBestResult,
+  getTargetValue,
   getGap,
   isCriterionMet,
   getImprovement,
@@ -12,25 +13,25 @@ import {
   formatMetricValue,
   validateTafResultInput,
 } from "../taf/domain";
-import { TafResult, TafCriterion, TafTest } from "@/types/taf";
+import { TafResult, TafCriterion, TafTest, TafResultSource } from "@/types/taf";
 
 const createMockResult = (
   id: string,
   value: number,
   recordedAt: string,
   attemptNumber = 1,
-  source: "manual" | "official" = "manual"
+  source: TafResultSource = "manual"
 ): TafResult => ({
   id,
   user_id: "user-123",
-  test_id: "test-abc",
+  taf_test_id: "test-abc",
   value,
   attempt_number: attemptNumber,
   source,
   recorded_at: recordedAt,
 });
 
-describe("Centro TAF — Domain & Pure Rules", () => {
+describe("Centro TAF — Domain & Canonical Rules", () => {
   describe("Exemplos Obrigatórios da Especificação", () => {
     it("Calcula corretamente o ciclo de Flexões (meta 40: 5 -> 8 -> 12 -> 10 -> 15)", () => {
       const results: TafResult[] = [
@@ -43,14 +44,16 @@ describe("Centro TAF — Domain & Pure Rules", () => {
 
       const criterion: TafCriterion = {
         id: "c1",
-        test_id: "test-abc",
-        target_value: 40,
+        taf_test_id: "test-abc",
+        minimum_value: 40,
+        maximum_value: null,
+        direction: "minimum",
       };
 
       const latest = getLatestResult(results);
       const best = getBestResult(results, "minimum");
-      const gap = getGap(best, criterion, "minimum");
-      const met = isCriterionMet(best, criterion, "minimum");
+      const gap = getGap(best, criterion);
+      const met = isCriterionMet(best, criterion);
 
       expect(latest?.value).toBe(15);
       expect(best?.value).toBe(15);
@@ -68,14 +71,16 @@ describe("Centro TAF — Domain & Pure Rules", () => {
 
       const criterion: TafCriterion = {
         id: "c2",
-        test_id: "test-abc",
-        target_value: 2400,
+        taf_test_id: "test-abc",
+        minimum_value: 2400,
+        maximum_value: null,
+        direction: "minimum",
       };
 
       const latest = getLatestResult(results);
       const best = getBestResult(results, "minimum");
-      const gap = getGap(best, criterion, "minimum");
-      const met = isCriterionMet(best, criterion, "minimum");
+      const gap = getGap(best, criterion);
+      const met = isCriterionMet(best, criterion);
 
       expect(latest?.value).toBe(2200);
       expect(best?.value).toBe(2200);
@@ -93,15 +98,17 @@ describe("Centro TAF — Domain & Pure Rules", () => {
 
       const criterion: TafCriterion = {
         id: "c3",
-        test_id: "test-abc",
-        target_value: 720,
+        taf_test_id: "test-abc",
+        minimum_value: null,
+        maximum_value: 720,
+        direction: "maximum",
       };
 
       // direction 'maximum': menor tempo é o melhor
       const latest = getLatestResult(results);
       const best = getBestResult(results, "maximum");
-      const gap = getGap(best, criterion, "maximum");
-      const met = isCriterionMet(best, criterion, "maximum");
+      const gap = getGap(best, criterion);
+      const met = isCriterionMet(best, criterion);
 
       expect(latest?.value).toBe(795);
       expect(best?.value).toBe(780);
@@ -117,13 +124,15 @@ describe("Centro TAF — Domain & Pure Rules", () => {
 
       const criterion: TafCriterion = {
         id: "c4",
-        test_id: "test-abc",
-        target_value: 40,
+        taf_test_id: "test-abc",
+        minimum_value: 40,
+        maximum_value: null,
+        direction: "minimum",
       };
 
       const best = getBestResult(results, "minimum");
-      const gap = getGap(best, criterion, "minimum");
-      const met = isCriterionMet(best, criterion, "minimum");
+      const gap = getGap(best, criterion);
+      const met = isCriterionMet(best, criterion);
 
       expect(best?.value).toBe(45);
       expect(gap).toBe(0);
@@ -133,19 +142,17 @@ describe("Centro TAF — Domain & Pure Rules", () => {
     it("Valida o limite oficial de tentativas (limite 2: tentativa 1 aceita, tentativa 2 aceita, tentativa 3 rejeitada)", () => {
       const test: TafTest = {
         id: "test-abc",
-        profile_id: "prof-1",
+        taf_profile_id: "prof-1",
         name: "Barra Fixa",
-        category: "barra",
         metric_type: "repetitions",
         unit: "repetitions",
-        direction: "minimum",
-        order_index: 1,
         attempts_allowed: 2,
+        sort_order: 1,
       };
 
-      const attempt1 = validateTafResultInput({ testId: "test-abc", value: 3, attemptNumber: 1 }, test);
-      const attempt2 = validateTafResultInput({ testId: "test-abc", value: 4, attemptNumber: 2 }, test);
-      const attempt3 = validateTafResultInput({ testId: "test-abc", value: 5, attemptNumber: 3 }, test);
+      const attempt1 = validateTafResultInput({ tafTestId: "test-abc", value: 3, attemptNumber: 1 }, test);
+      const attempt2 = validateTafResultInput({ tafTestId: "test-abc", value: 4, attemptNumber: 2 }, test);
+      const attempt3 = validateTafResultInput({ tafTestId: "test-abc", value: 5, attemptNumber: 3 }, test);
 
       expect(attempt1.valid).toBe(true);
       expect(attempt2.valid).toBe(true);
@@ -154,13 +161,14 @@ describe("Centro TAF — Domain & Pure Rules", () => {
     });
   });
 
-  describe("Estados de Resultados e Tendências", () => {
-    it("Trata lista vazia de resultados sem inventar valores", () => {
+  describe("Estados de Resultados, Ausência de Critério e Tendências", () => {
+    it("Trata ausência de critério e lista vazia sem inventar metas ou resultados", () => {
       expect(getLatestResult([])).toBeNull();
       expect(getBestResult([], "minimum")).toBeNull();
       expect(getBestResult([], "maximum")).toBeNull();
-      expect(getGap(null, { id: "c", test_id: "t", target_value: 20 }, "minimum")).toBeNull();
-      expect(isCriterionMet(null, { id: "c", test_id: "t", target_value: 20 }, "minimum")).toBe(false);
+      expect(getTargetValue(null)).toBeNull();
+      expect(getGap(null, null)).toBeNull();
+      expect(isCriterionMet(null, null)).toBeNull();
       expect(getImprovement(null, null, "minimum")).toBeNull();
       expect(getTrend(null, null, "minimum")).toBe("unavailable");
       expect(getEvolutionSeries([])).toEqual([]);
@@ -209,6 +217,20 @@ describe("Centro TAF — Domain & Pure Rules", () => {
     });
   });
 
+  describe("Diferenciação de Fontes de Dados (Provenance)", () => {
+    it("Preserva corretamente as diferentes origens canônicas de dados", () => {
+      const manualRes = createMockResult("1", 20, "2026-08-01T10:00:00Z", 1, "manual");
+      const watchRes = createMockResult("2", 22, "2026-08-05T10:00:00Z", 1, "watch");
+      const appRes = createMockResult("3", 24, "2026-08-10T10:00:00Z", 1, "external_app");
+      const officialRes = createMockResult("4", 25, "2026-08-15T10:00:00Z", 1, "official_test");
+
+      expect(manualRes.source).toBe("manual");
+      expect(watchRes.source).toBe("watch");
+      expect(appRes.source).toBe("external_app");
+      expect(officialRes.source).toBe("official_test");
+    });
+  });
+
   describe("Formatação e Conversão de Métrica", () => {
     it("Converte minutos e segundos em segundos numéricos", () => {
       expect(parseTimeToSeconds("12:00")).toBe(720);
@@ -236,35 +258,28 @@ describe("Centro TAF — Domain & Pure Rules", () => {
   describe("Validação de Entradas e Segurança", () => {
     const testMock: TafTest = {
       id: "test-1",
-      profile_id: "prof-1",
+      taf_profile_id: "prof-1",
       name: "Corrida 12 min",
-      category: "corrida",
       metric_type: "distance",
       unit: "meters",
-      direction: "minimum",
-      order_index: 1,
       attempts_allowed: 2,
+      sort_order: 1,
     };
 
     it("Rejeita valores negativos", () => {
-      const res = validateTafResultInput({ testId: "test-1", value: -10 }, testMock);
+      const res = validateTafResultInput({ tafTestId: "test-1", value: -10 }, testMock);
       expect(res.valid).toBe(false);
       expect(res.error).toContain("maior ou igual a zero");
     });
 
     it("Rejeita tentativas menores que 1", () => {
-      const res = validateTafResultInput({ testId: "test-1", value: 2000, attemptNumber: 0 }, testMock);
+      const res = validateTafResultInput({ tafTestId: "test-1", value: 2000, attemptNumber: 0 }, testMock);
       expect(res.valid).toBe(false);
     });
 
     it("Rejeita ID de teste divergente", () => {
-      const res = validateTafResultInput({ testId: "outro-id", value: 2000 }, testMock);
+      const res = validateTafResultInput({ tafTestId: "outro-id", value: 2000 }, testMock);
       expect(res.valid).toBe(false);
-    });
-
-    it("Preserva a origem manual sem promovê-la a oficial", () => {
-      const manualResult = createMockResult("1", 2500, "2026-08-01T10:00:00Z", 1, "manual");
-      expect(manualResult.source).toBe("manual");
     });
   });
 });

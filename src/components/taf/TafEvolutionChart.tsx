@@ -19,7 +19,7 @@ interface TafEvolutionChartProps {
   data: TafEvolutionPoint[];
   metricType: TafMetricType;
   unit: TafUnit;
-  targetValue?: number;
+  targetValue?: number | null;
   testName: string;
 }
 
@@ -41,7 +41,7 @@ export function TafEvolutionChart({
   }
 
   const values = data.map((d) => d.value);
-  if (targetValue !== undefined) values.push(targetValue);
+  if (targetValue !== null && targetValue !== undefined) values.push(targetValue);
   const minValue = Math.max(0, Math.floor(Math.min(...values) * 0.9));
   const maxValue = Math.ceil(Math.max(...values) * 1.1);
 
@@ -80,7 +80,8 @@ export function TafEvolutionChart({
                 <th className="py-2.5 px-3">Data</th>
                 <th className="py-2.5 px-3">Tentativa</th>
                 <th className="py-2.5 px-3">Resultado</th>
-                {targetValue !== undefined && <th className="py-2.5 px-3">Meta do Edital</th>}
+                {targetValue !== null && targetValue !== undefined && <th className="py-2.5 px-3">Índice do Edital</th>}
+                <th className="py-2.5 px-3">Origem</th>
                 <th className="py-2.5 px-3">Observações</th>
               </tr>
             </thead>
@@ -92,11 +93,14 @@ export function TafEvolutionChart({
                   <td className="py-2 px-3 font-bold text-white">
                     {formatMetricValue(item.value, metricType, unit)}
                   </td>
-                  {targetValue !== undefined && (
+                  {targetValue !== null && targetValue !== undefined && (
                     <td className="py-2 px-3 text-emerald-400 font-semibold">
                       {formatMetricValue(targetValue, metricType, unit)}
                     </td>
                   )}
+                  <td className="py-2 px-3 text-[11px] text-gray-400">
+                    {item.source === "manual" ? "Registro manual" : item.source === "watch" ? "Smartwatch" : item.source === "external_app" ? "App externo" : "Teste oficial"}
+                  </td>
                   <td className="py-2 px-3 text-gray-400 text-[11px]">{item.notes || "—"}</td>
                 </tr>
               ))}
@@ -144,14 +148,14 @@ export function TafEvolutionChart({
                   return pt ? `${label} (${pt.attemptNumber}ª tentativa)` : `${label}`;
                 }}
               />
-              {targetValue !== undefined && (
+              {targetValue !== null && targetValue !== undefined && (
                 <ReferenceLine
                   y={targetValue}
                   stroke="#10B981"
                   strokeDasharray="4 4"
                   strokeWidth={2}
                   label={{
-                    value: `Meta: ${formatMetricValue(targetValue, metricType, unit)}`,
+                    value: `Índice: ${formatMetricValue(targetValue, metricType, unit)}`,
                     fill: "#10B981",
                     fontSize: 10,
                     position: "insideTopRight",
