@@ -8,6 +8,24 @@ import {
 } from "@/types/taf";
 
 /**
+ * Retorna o ID do usuário autenticado na sessão atual.
+ * Acesso ao Supabase fica encapsulado no Repository.
+ */
+export async function getAuthenticatedTafUserId(): Promise<string | null> {
+  const supabase = createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    return null;
+  }
+
+  return user.id;
+}
+
+/**
  * Busca todos os perfis de TAF ativos cadastrados no sistema.
  */
 export async function getAllTafProfiles(): Promise<TafProfile[]> {
@@ -49,8 +67,8 @@ export async function getTafProfileById(profileId: string): Promise<TafProfile |
 }
 
 /**
- * Busca o perfil de TAF do aluno através de correspondência determinística
- * (ex: target_exam e sexo informados). Sem fallback perigoso.
+ * Busca um perfil de TAF através de correspondência determinística.
+ * Nunca escolhe arbitrariamente entre múltiplos perfis.
  */
 export async function findMatchingTafProfile(
   targetExam?: string,
@@ -69,13 +87,13 @@ export async function findMatchingTafProfile(
     query = query.eq("sex", sex);
   }
 
-  const { data, error } = await query.maybeSingle();
+  const { data, error } = await query.order("profile_name", { ascending: true });
 
-  if (error || !data) {
+  if (error || !data || data.length !== 1) {
     return null;
   }
 
-  return data as TafProfile;
+  return data[0] as TafProfile;
 }
 
 /**
