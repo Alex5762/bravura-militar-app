@@ -24,6 +24,14 @@ import {
   getAuthenticatedTafUserId,
 } from "./repository";
 
+function sortResultsDesc(results: TafResult[]): TafResult[] {
+  return [...results].sort((a, b) => {
+    const recordedDiff = new Date(b.recorded_at || b.created_at || 0).getTime() - new Date(a.recorded_at || a.created_at || 0).getTime();
+    if (recordedDiff !== 0) return recordedDiff;
+    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+  });
+}
+
 /**
  * Monta o View Model do Centro TAF a partir dos dados do repositório e das regras puras de domínio.
  */
@@ -62,30 +70,18 @@ export function buildTafDashboardViewModel(
     const direction = criterion?.direction || (test.metric_type === "time" ? "maximum" : "minimum");
 
     const targetValue = getTargetValue(criterion);
-    const latest = getLatestResult(testResults);
+    const sortedResultsDesc = sortResultsDesc(testResults);
+    const latest = sortedResultsDesc[0] || null;
     const best = getBestResult(testResults, direction);
     const gap = getGap(best, criterion);
     const met = isCriterionMet(best, criterion);
 
     if (met === true) criteriaMetCount += 1;
 
-    let previous: TafResult | null = null;
-    if (testResults.length >= 2) {
-      const sortedDesc = [...testResults].sort((a, b) => {
-        const timeA = new Date(a.recorded_at || a.created_at || 0).getTime();
-        const timeB = new Date(b.recorded_at || b.created_at || 0).getTime();
-        return timeB - timeA;
-      });
-      previous = sortedDesc[1] || null;
-    }
-
+    const previous = sortedResultsDesc.length >= 2 ? sortedResultsDesc[1] : null;
     const trend = getTrend(previous, latest, direction);
     const evolutionSeries = getEvolutionSeries(testResults, targetValue);
-    const history = [...testResults].sort((a, b) => {
-      const timeA = new Date(a.recorded_at || a.created_at || 0).getTime();
-      const timeB = new Date(b.recorded_at || b.created_at || 0).getTime();
-      return timeB - timeA;
-    });
+    const history = sortedResultsDesc;
 
     return {
       test,
