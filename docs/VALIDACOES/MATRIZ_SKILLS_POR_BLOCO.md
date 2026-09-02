@@ -1,7 +1,7 @@
 # 🪖 Matriz de Agent Skills por Bloco — Bravura Militar
 
-**Status:** 🟢 Homologada  
-**Data:** 31/08/2026
+**Status:** 🟢 Homologada e sincronizada com o estado operacional atual  
+**Data da atualização:** 02/09/2026
 
 ## 1. Objetivo
 
@@ -40,7 +40,7 @@ A autoridade do projeto permanece, nesta ordem:
 - 🟡 Recomendada/condicional.
 - 🔴 Obrigatória quando o bloco tocar diretamente o domínio indicado; no Bloco 2 e demais blocos, a revisão deve ser aplicada especialmente aos pontos de banco/segurança que existirem.
 
-> **Regra prática:** os marcadores 🔴 representam uma revisão crítica obrigatória do domínio, mesmo que a skill não seja necessária para toda a implementação do bloco.
+**Regra prática:** os marcadores 🔴 representam uma revisão crítica obrigatória do domínio, mesmo que a skill não seja necessária para toda a implementação do bloco.
 
 ## 4. Aplicação por bloco
 
@@ -61,7 +61,7 @@ Foco:
 
 ### Bloco 2 — Hub Principal, Cursos & Player
 
-**Skills críticas:** Supabase, PostgreSQL/Supabase DB, React/Next.js e Security Review. Systematic Debugging para as correções.
+**Skills críticas:** Supabase, PostgreSQL/Supabase DB, React/Next.js, Security Review e Systematic Debugging para correções.
 
 Foco:
 - catálogo e autorização por plano;
@@ -72,7 +72,9 @@ Foco:
 - acesso indevido a conteúdo;
 - renderização segura de conteúdo.
 
-**Status atual:** 🟡 Implementado / aguardando correções e validação formal.
+**Status atual:** 🟢 Validado.
+
+> O status verde representa a validação formal registrada para o Bloco 2. Eventuais melhorias ou hardening posteriores devem ser documentados como evolução, sem reabrir retroativamente o resultado histórico da validação.
 
 ### Bloco 3 — Simulados, Caderno de Erros & Flashcards
 
@@ -87,6 +89,8 @@ Foco:
 - isolamento de dados;
 - integridade das respostas.
 
+**Status atual:** 🟡 Implementado / validação formal conforme registros do bloco.
+
 ### Bloco 4 — Oficina de Redação & IA Assistente
 
 **Skills críticas:** Supabase, React/Next.js, Security Review e Systematic Debugging. PostgreSQL quando houver alterações no schema/persistência.
@@ -100,6 +104,8 @@ Foco:
 - entradas do usuário;
 - segurança de integrações com IA.
 
+**Status atual:** 🟡 Implementado / validação e evidências mantidas nos registros do bloco.
+
 ### Bloco 5 — Centro TAF, Pomodoro & Raio-X
 
 **Skills críticas:** Supabase, PostgreSQL/Supabase DB, React/Next.js, Systematic Debugging e Security Review.
@@ -110,7 +116,12 @@ Foco:
 - evolução;
 - permissões;
 - consistência dos dados;
-- gráficos e estados de interface.
+- gráficos e estados de interface;
+- persistência das sessões de foco.
+
+**Status atual:** 🟡 Em execução.
+
+**Estado técnico atual:** TAF 5.14.17 está funcionalmente aprovado; a fundação do Pomodoro está implementada e registrada em `docs/VALIDACOES/POMODORO_5_IMPLEMENTACAO.md`. A UI/timer visual, hardening do fluxo e validação formal do bloco ainda não estão fechados. Raio-X não foi iniciado nesta etapa.
 
 ### Bloco 6 — Billing & Certificação
 
@@ -124,6 +135,8 @@ Foco:
 - certificados;
 - QR Code e validação pública;
 - proteção contra manipulação de status/comprovantes.
+
+**Status atual:** ⬜ Planejado.
 
 ## 5. Gate obrigatório de validação
 
@@ -156,6 +169,9 @@ Esta matriz deve ser atualizada quando:
 - uma nova skill for homologada;
 - uma skill deixar de ser utilizada;
 - um bloco ganhar uma integração que exija nova revisão;
-- uma experiência de validação revelar uma lacuna nas skills atuais.
+- uma experiência de validação revelar uma lacuna nas skills atuais;
+- o status operacional de um bloco mudar.
 
 **Não instalar coleções inteiras por conveniência. Preferir adoção incremental e justificada.**
+
+> **Nota de sincronização:** esta matriz é um documento operacional atual. Relatórios de validação datados permanecem como evidência histórica e não devem ser reescritos apenas para acompanhar mudanças posteriores.
