@@ -13,6 +13,21 @@ interface TafResultModalProps {
   onSuccess: () => void;
 }
 
+/**
+ * Converte uma data civil escolhida pelo aluno em um timestamp estável,
+ * evitando que `new Date("YYYY-MM-DD")` interprete a data como meia-noite UTC
+ * e faça o histórico cair no dia anterior no fuso local.
+ */
+function dateInputToIso(recordedDate: string): string {
+  const [year, month, day] = recordedDate.split("-").map(Number);
+
+  if (!year || !month || !day) {
+    throw new Error("Data da realização inválida.");
+  }
+
+  return new Date(year, month - 1, day, 12, 0, 0, 0).toISOString();
+}
+
 export function TafResultModal({
   tests,
   initialTestId,
@@ -66,7 +81,7 @@ export function TafResultModal({
           tafTestId: currentTest.id,
           value: numericValue,
           attemptNumber,
-          recordedAt: new Date(recordedDate).toISOString(),
+          recordedAt: dateInputToIso(recordedDate),
           notes: notes.trim() || undefined,
         } as CreateTafResultInput),
       });
