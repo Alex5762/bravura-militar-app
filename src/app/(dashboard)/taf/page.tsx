@@ -17,20 +17,15 @@ export default function TAFPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Controle do Modal de Registro Manual
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [selectedTestIdForModal, setSelectedTestIdForModal] = useState<string | undefined>(undefined);
 
-  // Carrega lista de perfis disponíveis via repositório
+  // Carrega somente a lista de perfis. Nenhum perfil é escolhido arbitrariamente.
   useEffect(() => {
     async function initProfiles() {
       try {
         const dbProfiles = await getAllTafProfiles();
         setProfiles(dbProfiles);
-
-        if (dbProfiles.length > 0) {
-          setSelectedProfileId(dbProfiles[0].id);
-        }
       } catch (err) {
         console.error("Erro ao carregar perfis de TAF:", err);
       }
@@ -39,9 +34,9 @@ export default function TAFPage() {
     initProfiles();
   }, []);
 
-  // Carrega os dados do dashboard através da camada de aplicação
   const refreshData = useCallback(async () => {
     if (!selectedProfileId) {
+      setViewModel(null);
       setIsLoading(false);
       return;
     }
@@ -50,8 +45,8 @@ export default function TAFPage() {
     setErrorMessage(null);
 
     try {
-      // Carrega os dados agregados via camada de aplicação (sem queries diretas na UI)
-      const data = await loadTafDashboardData("", undefined, selectedProfileId);
+      // Autenticação e histórico do usuário são resolvidos pela camada de aplicação/repositório.
+      const data = await loadTafDashboardData(undefined, selectedProfileId);
       setViewModel(data);
     } catch (err: any) {
       console.error("Erro ao carregar dados do Centro TAF:", err);
@@ -62,10 +57,8 @@ export default function TAFPage() {
   }, [selectedProfileId]);
 
   useEffect(() => {
-    if (selectedProfileId) {
-      refreshData();
-    }
-  }, [selectedProfileId, refreshData]);
+    refreshData();
+  }, [refreshData]);
 
   const handleOpenRecordModal = (testId?: string) => {
     setSelectedTestIdForModal(testId);
@@ -76,7 +69,6 @@ export default function TAFPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Cabeçalho */}
       <TafHeader
         currentProfile={viewModel?.profile || null}
         profiles={profiles}
@@ -86,7 +78,6 @@ export default function TAFPage() {
         totalTests={viewModel?.totalTests || 0}
       />
 
-      {/* Banner Informativo de Transparência Semântica */}
       <div className="p-4 rounded-2xl bg-gray-900/60 border border-gray-800 flex items-start gap-3 text-xs text-gray-400">
         <Info className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
         <p className="leading-relaxed">
@@ -95,7 +86,6 @@ export default function TAFPage() {
         </p>
       </div>
 
-      {/* Conteúdo Principal */}
       {isLoading ? (
         <div className="py-24 flex flex-col items-center justify-center gap-3 text-gray-500">
           <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
@@ -103,7 +93,7 @@ export default function TAFPage() {
         </div>
       ) : errorMessage ? (
         <TafEmptyState type="error" message={errorMessage} onAction={refreshData} />
-      ) : !viewModel?.profile ? (
+      ) : !selectedProfileId ? (
         <TafEmptyState
           type="no_profile"
           message={
@@ -111,6 +101,11 @@ export default function TAFPage() {
               ? "Nenhum perfil de edital militar está configurado no momento."
               : "Selecione um edital/perfil no cabeçalho acima para visualizar os testes físicos."
           }
+        />
+      ) : !viewModel?.profile ? (
+        <TafEmptyState
+          type="no_profile"
+          message="O perfil selecionado não está disponível ou foi desativado. Selecione outro perfil."
         />
       ) : viewModel.tests.length === 0 ? (
         <TafEmptyState type="no_tests" />
@@ -126,7 +121,6 @@ export default function TAFPage() {
         </div>
       )}
 
-      {/* Modal de Registro Manual */}
       {isModalOpen && availableTests.length > 0 && (
         <TafResultModal
           tests={availableTests}
