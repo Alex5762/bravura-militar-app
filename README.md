@@ -6,271 +6,131 @@
 
 O **Bravura Militar** combina preparação acadêmica, prática, acompanhamento de desempenho e inteligência artificial em uma única plataforma.
 
-A proposta é oferecer uma preparação mais objetiva e contínua, organizada por edital, com:
+A proposta inclui trilhas por edital, questões e simulados, caderno de erros, flashcards, redação, IA assistente, Centro TAF, Pomodoro, Raio-X do edital, assinatura e certificação.
 
-- 📚 Trilhas de estudo e microlearning;
-- 📝 Banco de questões e simulados;
-- ❌ Caderno de erros inteligente;
-- 🧠 Flashcards com repetição espaçada;
-- 🤖 Assistente de IA para tira-dúvidas e resolução de questões;
-- ✍️ Oficina de Redação com correção por IA;
-- 🏃 Centro TAF com acompanhamento de evolução;
-- ⏱️ Pomodoro e métricas de estudo;
-- 📊 Raio-X do edital e desempenho;
-- 💳 Assinatura mensal;
-- 🏆 Certificados com validação por QR Code.
+> **Importante:** esta lista representa a visão do produto. O estado real de implementação é controlado pelo roadmap abaixo e pelas validações em `docs/VALIDACOES/`.
 
 ---
 
-## 🧪 Momento atual
+## 🧭 Estado atual — 02/09/2026
 
-O projeto está em **fase de construção e validação inicial**.
+O projeto está em **Bloco 5 — Centro TAF, Pomodoro & Raio-X**.
 
-A primeira landing page foi criada utilizando a base de sites profissionais desenvolvida no projeto **Sites Base Profissionais**. Ela ainda será refinada posteriormente; neste momento, seu principal objetivo foi testar a proposta e apresentar o conceito a pessoas do público-alvo.
+### Bloco 5
 
-A apresentação inicial para militares gerou **interesse real na proposta**, servindo como primeiro sinal de validação do problema e do posicionamento do produto. Essa validação ainda não representa validação comercial definitiva, mas orienta a próxima etapa: construir um MVP funcional e colocá-lo diante de usuários reais.
+- 🟢 **TAF 5.14.17 — funcionalmente aprovado**.
+- 🟡 **Pomodoro — fundação implementada**, incluindo domínio, tipos, application, repository server-side e API de sessões.
+- ⬜ **Pomodoro UI/timer visual — próximo passo**.
+- ⬜ **Raio-X do edital — ainda não iniciado nesta etapa**.
+- ⬜ **Integração final com dashboard — ainda não concluída**.
+- ⬜ **Validação formal completa do Bloco 5 — pendente**.
+
+O TAF possui contrato canônico próprio em `docs/TAF_CANONICAL.md`. O Pomodoro possui contrato de implementação registrado em `docs/VALIDACOES/POMODORO_5_IMPLEMENTACAO.md`.
 
 ---
 
-## 🏗️ Stack e arquitetura
+## 🏗️ Arquitetura
 
-### Aplicação
-
-- Next.js 14 — App Router
+- Next.js 14 App Router
 - React 18
 - TypeScript
 - Tailwind CSS
-- Lucide React
-
-### Backend e dados
-
 - Supabase Auth
-- PostgreSQL
+- Supabase PostgreSQL
 - Row Level Security (RLS)
-- Supabase Storage
-- Supabase Realtime
-- Database Triggers
+- Supabase Storage / Realtime conforme necessidade
+- APIs server-side do Next.js
 
-### Serviços externos
+A arquitetura técnica vigente está em [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
-- Google Gemini — IA
-- Stripe — assinaturas
-- Resend — e-mails transacionais
-- Vercel — aplicação e APIs/Edge
-
-A arquitetura completa está documentada em [`ARCHITECTURE.md`](./ARCHITECTURE.md).
-
-O plano diretor executivo e o roadmap detalhado estão em [`PLANO_EXECUTIVO_BRAVURA_MILITAR.md`](./PLANO_EXECUTIVO_BRAVURA_MILITAR.md).
+As regras de execução estão em [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md).
 
 ---
 
-## 🗄️ Fundação já implementada
+## 🗄️ Estado do banco
 
-A base técnica inicial já está no repositório:
+O schema live do Supabase é a autoridade para tabelas, colunas, constraints e políticas.
 
-- Projeto Next.js configurado;
-- TypeScript e Tailwind configurados;
-- Clientes Supabase para ambiente client e server;
-- `.env.example` com as integrações previstas;
-- Migration inicial do PostgreSQL;
-- RLS inicial;
-- Estrutura de usuários, planos, cursos, relação plano/curso, assinaturas e estatísticas;
-- Seed inicial com cursos e planos comerciais;
-- Primeira interface/landing experimental.
+Atualmente existem **29 tabelas públicas**, incluindo os domínios de autenticação/perfil, cursos, questões, simulados, erros, flashcards, redações, IA, aprendizagem, TAF, estudo e fontes de prova.
 
-### Estado importante
+O Bloco 5 adicionou/usa principalmente:
 
-A documentação descreve o produto completo, mas **nem todas as funcionalidades previstas já estão implementadas**. O avanço do projeto será acompanhado por blocos de implementação e cada bloco deverá ser considerado concluído somente após implementação, testes e revisão.
+- `taf_profiles`
+- `taf_tests`
+- `taf_criteria`
+- `taf_results`
+- `study_sessions`
+- `exam_sources`
+
+### ⚠️ Pendência de segurança conhecida
+
+`public.plan_courses` está atualmente com **RLS desabilitado** no banco live. A correção não deve ser aplicada cegamente, pois habilitar RLS sem políticas pode bloquear acessos legítimos. A pendência deve ser tratada como tarefa explícita de hardening.
 
 ---
 
 # 🧱 Roadmap de implementação
 
-O desenvolvimento é dividido em **6 blocos estritos**, que formam a sequência oficial de construção do produto.
-
 ```text
-┌──────────────────┐     ┌──────────────────┐     ┌─────────────────────┐
-│     BLOCO 1      │ ──> │     BLOCO 2      │ ──> │       BLOCO 3       │
-│ Auth & Shell     │     │ Cursos & Player  │     │ Simulados & Erros   │
-└──────────────────┘     └──────────────────┘     └─────────────────────┘
-          │                                                │
-          ▼                                                ▼
-┌──────────────────┐     ┌──────────────────┐     ┌─────────────────────┐
-│     BLOCO 4      │ ──> │     BLOCO 5      │ ──> │       BLOCO 6       │
-│ Redação & IA     │     │ TAF & Foco       │     │ Billing & Certif.   │
-└──────────────────┘     └──────────────────┘     └─────────────────────┘
+BLOCO 1 → BLOCO 2 → BLOCO 3 → BLOCO 4 → BLOCO 5 → BLOCO 6
 ```
 
-## 🔐 Bloco 1 — Fundação Visual & Autenticação
+- **Bloco 1 — Fundação & Autenticação:** 🟢 Validado
+- **Bloco 2 — Cursos & Player:** 🟢 Validado
+- **Bloco 3 — Simulados, Erros & Flashcards:** 🟡 Implementado / validação formal conforme registros
+- **Bloco 4 — Redação & IA:** 🟡 Implementado / auditoria e evidências ainda controladas pelos documentos de validação
+- **Bloco 5 — TAF, Pomodoro & Raio-X:** 🟡 Em execução
+- **Bloco 6 — Billing & Certificados:** ⬜ Planejado
 
-**Objetivo:** criar a base do ambiente do aluno.
-
-Inclui:
-
-- Login;
-- Cadastro;
-- Recuperação de senha;
-- Shell da aplicação;
-- Sidebar retrátil;
-- Topbar;
-- Navegação mobile;
-- Middleware de autenticação Supabase;
-- Onboarding inicial.
-
-**Status:** 🟢 Validado
+> Os relatórios históricos de execução não são reescritos para fingir que sempre refletiram o estado atual. O estado vigente deve ser lido neste README, na arquitetura atual e nos documentos canônicos/validações correspondentes.
 
 ---
 
-## 📚 Bloco 2 — Hub Principal, Cursos & Player
+## 📚 Documentação
 
-**Objetivo:** transformar a fundação em uma plataforma de estudo funcional.
+### Fontes principais
 
-Inclui:
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — arquitetura técnica vigente e schema de referência.
+- [`PLANO_EXECUTIVO_BRAVURA_MILITAR.md`](./PLANO_EXECUTIVO_BRAVURA_MILITAR.md) — visão do produto, estratégia e roadmap.
+- [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md) — regras de execução.
+- [`docs/AGENT_SKILLS.md`](./docs/AGENT_SKILLS.md) — skills homologadas.
+- [`docs/VALIDACOES/MATRIZ_SKILLS_POR_BLOCO.md`](./docs/VALIDACOES/MATRIZ_SKILLS_POR_BLOCO.md) — participação das skills por bloco.
+- [`docs/TAF_CANONICAL.md`](./docs/TAF_CANONICAL.md) — contrato canônico do TAF.
+- [`docs/VALIDACOES/TAF_5_14_17_VALIDACAO.md`](./docs/VALIDACOES/TAF_5_14_17_VALIDACAO.md) — validação do TAF.
+- [`docs/VALIDACOES/POMODORO_5_IMPLEMENTACAO.md`](./docs/VALIDACOES/POMODORO_5_IMPLEMENTACAO.md) — estado e contrato do Pomodoro.
 
-- Dashboard do aluno;
-- Integração com `user_stats`;
-- Catálogo de cursos conforme plano;
-- Trilhas e módulos;
-- Player de aulas;
-- Conclusão otimista de aulas;
-- Rastreamento de progresso.
+### Regra documental
 
-**Status:** 🟢 Validado
+Documentação histórica permanece como histórico. Documentos operacionais devem refletir o estado real atual.
 
----
-
-## 🎯 Bloco 3 — Simulados, Caderno de Erros & Flashcards
-
-**Objetivo:** criar o principal ciclo de prática e recuperação do aluno.
-
-Inclui:
-
-- Banco de questões;
-- Configurador de provas;
-- Simulados cronometrados;
-- Persistência do cronômetro;
-- Atalhos de teclado;
-- Gabarito comentado;
-- Histórico de respostas;
-- Caderno de erros automático;
-- Simulados de recuperação;
-- Flashcards;
-- Repetição espaçada (SRS).
-
-**Status:** 🟡 Implementado (aguardando validação formal)
+Quando houver conflito entre documentação e implementação, a divergência deve ser registrada e resolvida segundo `docs/GOVERNANCA.md`.
 
 ---
 
-## 🤖 Bloco 4 — Oficina de Redação & IA Assistente
+## 🔐 Regra de status
 
-**Objetivo:** introduzir a camada de inteligência do Bravura.
+- 📝 **Planejado** — definido, mas não implementado.
+- 🟡 **Implementado** — existe no código, mas ainda não foi formalmente validado.
+- 🟢 **Validado** — passou pela revisão definida para o bloco.
 
-Inclui:
-
-- Chat de IA;
-- Streaming de respostas;
-- Controle de consumo/rate limit;
-- Histórico de conversas;
-- Folha digital de redação;
-- Contador de linhas;
-- Correção por competências;
-- Feedback de pontos fortes e fracos;
-- Histórico de redações.
-
-**Status:** ⬜ A implementar
+**Código criado não equivale automaticamente a funcionalidade concluída.**
 
 ---
 
-## 🏃 Bloco 5 — Centro TAF, Pomodoro & Raio-X
+## 🧭 Princípios
 
-**Objetivo:** ampliar o acompanhamento para desempenho físico e produtividade.
-
-Inclui:
-
-- Centro TAF;
-- Plano de 12 semanas;
-- Registro de exercícios;
-- Evolução física;
-- Comparação com linha de corte;
-- Pomodoro;
-- Registro de horas líquidas;
-- Raio-X estatístico do edital;
-- Visualização dos temas mais relevantes.
-
-**Status:** ⬜ A implementar
+1. Produto antes de código.
+2. Blocos em ordem.
+3. Arquitetura como referência viva.
+4. Segurança desde a implementação.
+5. Mobile-first.
+6. Simplicidade e mudanças incrementais.
+7. Validação contínua.
+8. IA como ferramenta pedagógica, não como autoridade do produto.
+9. Dados reais e resultados declarados devem ser distinguidos de medições oficiais.
+10. Documentação deve acompanhar a realidade sem apagar o histórico.
 
 ---
 
-## 💳 Bloco 6 — Assinaturas Stripe, Webhooks & Certificados
+## 🚧 Próximo marco
 
-**Objetivo:** fechar o ciclo comercial e de certificação.
-
-Inclui:
-
-- Checkout Stripe;
-- Assinaturas recorrentes;
-- Webhooks idempotentes;
-- Ativação e cancelamento de acesso;
-- Portal do cliente;
-- Certificados em PDF;
-- QR Code;
-- Página pública de validação.
-
-**Status:** ⬜ A implementar
-
----
-
-# 📊 Regra de status do projeto
-
-Para evitar confundir planejamento com implementação, o Bravura utiliza três estados:
-
-- 📝 **Planejado** — definido na documentação/roadmap, mas ainda não implementado;
-- 🟡 **Implementado** — existe no código, mas ainda precisa passar pela validação completa;
-- 🟢 **Validado** — implementado, testado e revisado contra produto, arquitetura, segurança e UX.
-
-**Uma funcionalidade só deve ser considerada concluída quando estiver validada.**
-
----
-
-# 🧭 Princípios de desenvolvimento
-
-1. **Produto antes de código:** toda implementação deve atender a uma necessidade real do candidato.
-2. **Blocos em ordem:** evitar implementar funcionalidades de blocos futuros antes da hora sem uma justificativa clara.
-3. **Arquitetura como referência:** mudanças estruturais devem ser justificadas e documentadas.
-4. **Segurança desde o início:** Auth, RLS, permissões e isolamento dos dados são parte da implementação, não uma etapa posterior.
-5. **Mobile-first:** o aluno deve conseguir estudar e acompanhar seu desempenho principalmente pelo celular.
-6. **Simplicidade:** evitar dependências, abstrações e infraestrutura desnecessárias.
-7. **Validação contínua:** cada bloco será revisado após sua implementação antes do avanço para o próximo.
-8. **IA como ferramenta pedagógica:** a IA deve melhorar a preparação do aluno, e não existir apenas como um chatbot genérico.
-
----
-
-# 💰 Modelo comercial inicial
-
-| Plano | Mensalidade | Escopo |
-|---|---:|---|
-| **Curso ESA** | R$ 47/mês | Trilha ESA + recursos principais |
-| **Combo Forças Armadas** | R$ 67/mês | ESA + EsPCEx + EEAr |
-| **Acesso Total Multicarreiras** | R$ 87/mês | Catálogo completo |
-
-Os valores e escopos permanecem sujeitos à validação comercial antes do lançamento.
-
----
-
-# 📁 Documentação principal
-
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — arquitetura técnica completa;
-- [`PLANO_EXECUTIVO_BRAVURA_MILITAR.md`](./PLANO_EXECUTIVO_BRAVURA_MILITAR.md) — plano diretor, produto, pedagogia e roadmap;
-- [`PLANO_EXECUTIVO_BRAVURA_MILITAR.pdf`](./PLANO_EXECUTIVO_BRAVURA_MILITAR.pdf) — versão PDF do plano executivo;
-- [`docs/AGENT_SKILLS.md`](./docs/AGENT_SKILLS.md) — inventário de Agent Skills homologadas;
-- [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md) — governança e regras de execução.
-
----
-
-## 🚧 Status geral
-
-**Fase:** Bloco 1 e Bloco 2 Validados 🟢 → Bloco 3 Implementado 🟡 (Simulados, Caderno de Erros & Flashcards)
-
-**Próximo marco:** Validação formal do Bloco 3 e início do Bloco 4 (Oficina de Redação & IA Assistente)
-
-> O README deve acompanhar o estado real do projeto. Ao concluir e validar cada bloco, este documento deve ser atualizado com o status correspondente e os principais marcos alcançados.
+**Concluir a implementação visual do Pomodoro → validar o fluxo completo → revisar Raio-X → integrar Bloco 5 → executar validação formal e documentação de fechamento.**
