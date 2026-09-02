@@ -14,6 +14,15 @@ interface TafResultModalProps {
 }
 
 /**
+ * Retorna a data civil local no formato aceito pelo input type="date".
+ * Não usa ISO UTC para evitar divergência de calendário perto da meia-noite.
+ */
+function getLocalDateInputValue(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/**
  * Converte uma data civil escolhida pelo aluno em um timestamp estável,
  * evitando que `new Date("YYYY-MM-DD")` interprete a data como meia-noite UTC
  * e faça o histórico cair no dia anterior no fuso local.
@@ -39,9 +48,7 @@ export function TafResultModal({
     initialTestId || tests[0]?.id || ""
   );
   const [inputValue, setInputValue] = useState<string>("");
-  const [recordedDate, setRecordedDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
-  );
+  const [recordedDate, setRecordedDate] = useState<string>(getLocalDateInputValue());
   const [attemptNumber, setAttemptNumber] = useState<number>(1);
   const [notes, setNotes] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
