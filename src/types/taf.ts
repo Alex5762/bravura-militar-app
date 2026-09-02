@@ -9,9 +9,9 @@ export type TafTrend = 'improving' | 'declining' | 'stable' | 'unavailable';
 export interface TafProfile {
   id: string;
   target_exam: string;
-  edital?: string | null;
+  edital: string;
   profile_name: string;
-  sex: string;
+  sex?: string | null;
   category?: string | null;
   age_min?: number | null;
   age_max?: number | null;
