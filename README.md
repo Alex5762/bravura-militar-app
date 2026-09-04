@@ -62,9 +62,11 @@ O Bloco 5 adicionou/usa principalmente:
 - `study_sessions`
 - `exam_sources`
 
-### ⚠️ Pendência de segurança conhecida
-
-`public.plan_courses` está atualmente com **RLS desabilitado** no banco live. A correção não deve ser aplicada cegamente, pois habilitar RLS sem políticas pode bloquear acessos legítimos. A pendência deve ser tratada como tarefa explícita de hardening.
+### 🛡️ Bloco S — Segurança, Abuso e Hardening
+* **Status:** 🟡 Em execução (fase pré-piloto)
+* **Natureza:** Bloco transversal focado em governança de segurança, isolamento de dados (RLS), rate limiting, validação de entradas, segurança de IA e gates obrigatórios.
+* **Marco P0-01 (Supabase Hardening):** Concluído e validado (RLS habilitado em `plan_courses`, separação de free preview e proteção de RPCs com `auth.uid()`).
+* **Documentação Canônica:** [`docs/SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md`](./docs/SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md).
 
 ---
 
@@ -97,6 +99,7 @@ BLOCO 1 → BLOCO 2 → BLOCO 3 → BLOCO 4 → BLOCO 5 → BLOCO 6
 - [`docs/TAF_CANONICAL.md`](./docs/TAF_CANONICAL.md) — contrato canônico do TAF.
 - [`docs/VALIDACOES/TAF_5_14_17_VALIDACAO.md`](./docs/VALIDACOES/TAF_5_14_17_VALIDACAO.md) — validação do TAF.
 - [`docs/VALIDACOES/POMODORO_5_IMPLEMENTACAO.md`](./docs/VALIDACOES/POMODORO_5_IMPLEMENTACAO.md) — estado e contrato do Pomodoro.
+- [`docs/SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md`](./docs/SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md) — governança, matriz de controles e hardening do Bloco S.
 
 ### Regra documental
 

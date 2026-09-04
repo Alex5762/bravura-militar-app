@@ -198,6 +198,13 @@ Toda funcionalidade que manipula dados deve considerar desde sua implementação
 - secrets e variáveis de ambiente;
 - acesso a conteúdo premium.
 
+Decisões significativas de segurança e arquitetura devem consultar, quando aplicável:
+1. documentação oficial da tecnologia;
+2. padrões reconhecidos de mercado (ex.: OWASP ASVS, OWASP Top 10);
+3. implementações/repositórios reais no GitHub.
+
+A governança detalhada, matriz de controles e critérios de gate pré-piloto estão formalizados em [`docs/SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md`](./SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md).
+
 ---
 
 ## 13. Mobile-first
