@@ -137,7 +137,7 @@ export function ThemeCatalog({ themes }: ThemeCatalogProps) {
                     {item.title}
                   </span>
                   <p className="text-xs sm:text-sm text-gray-300 leading-relaxed italic">
-                    "{item.content}"
+                    &ldquo;{item.content}&rdquo;
                   </p>
                   {item.source && (
                     <span className="block text-[11px] text-gray-500 text-right">

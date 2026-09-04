@@ -226,7 +226,7 @@ export function TafTestCard({
                       </div>
                       <div className="text-[11px] text-gray-400 truncate">
                         <span>{new Date(res.recorded_at).toLocaleDateString("pt-BR")}</span>
-                        {res.notes && <span className="ml-2 text-gray-500 italic">— "{res.notes}"</span>}
+                        {res.notes && <span className="ml-2 text-gray-500 italic">&mdash; &ldquo;{res.notes}&rdquo;</span>}
                       </div>
                     </div>
                   </div>

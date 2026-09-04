@@ -30,7 +30,7 @@ export function RewriteSuggestions({ suggestions }: RewriteSuggestionsProps) {
                   <X className="w-3.5 h-3.5" />
                   <span>Como Você Escreveu:</span>
                 </div>
-                <p className="text-gray-300 italic leading-relaxed">"{item.original}"</p>
+                <p className="text-gray-300 italic leading-relaxed">&ldquo;{item.original}&rdquo;</p>
               </div>
 
               {/* Sugestão Lapidada */}
@@ -40,7 +40,7 @@ export function RewriteSuggestions({ suggestions }: RewriteSuggestionsProps) {
                   <span>Sugestão em Norma Culta Militar:</span>
                 </div>
                 <p className="text-emerald-200 font-medium leading-relaxed">
-                  "{item.suggested}"
+                  &ldquo;{item.suggested}&rdquo;
                 </p>
               </div>
             </div>

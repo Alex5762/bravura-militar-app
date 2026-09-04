@@ -73,7 +73,7 @@ export function ParagraphFeedback({
 
               {/* Texto do Parágrafo */}
               <p className="text-xs sm:text-sm text-gray-300 font-sans leading-relaxed pl-3 border-l-2 border-gray-700 italic">
-                "{pText}"
+                &ldquo;{pText}&rdquo;
               </p>
 
               {/* Comentário da Banca */}

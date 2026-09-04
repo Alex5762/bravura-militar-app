@@ -47,7 +47,10 @@ export async function createStudySession(
   }
 
   const netDurationSeconds = calculateElapsedSeconds(startedAt, endedAt);
-  const status = input.status ?? resolveFocusSession(netDurationSeconds).status;
+  const status =
+    input.status === "interrupted"
+      ? "interrupted"
+      : resolveFocusSession(netDurationSeconds).status;
 
   const supabase = createClient();
   const { data, error } = await supabase

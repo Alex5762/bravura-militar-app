@@ -18,7 +18,7 @@ export interface CreateStudySessionInput {
   startedAt: string;
   endedAt: string;
   moduleId?: string | null;
-  status?: StudySessionStatus;
+  status?: "interrupted";
 }
 
 export interface StudySessionRepository {

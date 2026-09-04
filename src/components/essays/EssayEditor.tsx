@@ -261,7 +261,7 @@ export function EssayEditor({ theme, initialEssay }: EssayEditorProps) {
             {theme.motivating_texts?.map((item, idx) => (
               <div key={idx} className="p-4 rounded-2xl bg-gray-900/90 border border-gray-800 text-xs space-y-1.5">
                 <span className="font-bold text-gray-200">{item.title}</span>
-                <p className="text-gray-400 italic leading-relaxed">"{item.content}"</p>
+                <p className="text-gray-400 italic leading-relaxed">&ldquo;{item.content}&rdquo;</p>
               </div>
             ))}
           </div>

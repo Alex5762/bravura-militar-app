@@ -39,20 +39,16 @@ function normalizeDate(value?: string): string {
 
 function buildInput(
   input: FinishPomodoroInput | InterruptPomodoroInput,
-  forceStatus: "completed" | "interrupted",
+  action: "finish" | "interrupt",
 ): CreateStudySessionInput {
   const startedAt = normalizeDate(input.startedAt);
   const endedAt = normalizeDate(input.endedAt);
-
-  // A duração continua sendo derivada pelo repository/server a partir dos timestamps.
-  // O status representa explicitamente a intenção do caso de uso.
-  calculateElapsedSeconds(startedAt, endedAt);
 
   return {
     startedAt,
     endedAt,
     moduleId: input.moduleId ?? null,
-    status: forceStatus,
+    ...(action === "interrupt" ? { status: "interrupted" as const } : {}),
   };
 }
 
@@ -67,12 +63,12 @@ export function createPomodoroApplication(
       };
     },
 
-    finish(input) {
-      return repository.createStudySession(buildInput(input, "completed"));
+    async finish(input) {
+      return repository.createStudySession(buildInput(input, "finish"));
     },
 
-    interrupt(input) {
-      return repository.createStudySession(buildInput(input, "interrupted"));
+    async interrupt(input) {
+      return repository.createStudySession(buildInput(input, "interrupt"));
     },
 
     history(options) {
