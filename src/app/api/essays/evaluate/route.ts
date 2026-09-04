@@ -1,25 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { evaluateEssayWithGemini } from "@/lib/gemini";
 import { checkEssayQuota } from "@/lib/rate-limiter";
 
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
-  let supabase: ReturnType<typeof createServerClient> | null = null;
   let activeEssayId: string | null = null;
+  let authenticatedUserId: string | null = null;
 
   try {
-    supabase = createServerClient(
+    const userSupabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       { cookies: { getAll: () => req.cookies.getAll(), setAll: () => {} } }
     );
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await userSupabase.auth.getUser();
     if (authError || !user) {
       return NextResponse.json({ error: "Acesso não autorizado. Faça login para enviar redações." }, { status: 401 });
     }
+
+    authenticatedUserId = user.id;
 
     const body = await req.json();
     const { essayId, themeId, themeTitle, targetExam, content, lineCount } = body;
@@ -31,7 +34,7 @@ export async function POST(req: NextRequest) {
     let finalTargetExam = targetExam as string | undefined;
 
     if (targetEssayId) {
-      const { data: existingEssay, error: fetchErr } = await supabase
+      const { data: existingEssay, error: fetchErr } = await userSupabase
         .from("essays")
         .select("*")
         .eq("id", targetEssayId)
@@ -60,7 +63,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Número de linhas inválido (${finalLineCount}). A redação deve ter entre 20 e 30 linhas.` }, { status: 400 });
     }
 
-    const { allowed, maxEssays, reason } = await checkEssayQuota(supabase, user.id);
+    const { allowed, maxEssays, reason } = await checkEssayQuota(userSupabase, user.id);
     if (!allowed) {
       if (reason === "no_active_subscription") {
         return NextResponse.json(
@@ -86,8 +89,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const adminSupabase = createAdminClient();
+
     if (!targetEssayId) {
-      const { data: newEssay, error: insertErr } = await supabase
+      const { data: newEssay, error: insertErr } = await adminSupabase
         .from("essays")
         .insert({
           user_id: user.id,
@@ -108,16 +113,25 @@ export async function POST(req: NextRequest) {
       }
       targetEssayId = newEssay.id;
     } else {
-      const { error: updatePendingErr } = await supabase
+      const { error: updatePendingErr } = await adminSupabase
         .from("essays")
-        .update({ content: finalContent.trim(), line_count: finalLineCount || 25, status: "pending", submitted_at: new Date().toISOString() })
+        .update({
+          content: finalContent.trim(),
+          line_count: finalLineCount || 25,
+          status: "pending",
+          submitted_at: new Date().toISOString(),
+        })
         .eq("id", targetEssayId)
         .eq("user_id", user.id);
-      if (updatePendingErr) return NextResponse.json({ error: "Falha ao preparar a redação para avaliação." }, { status: 500 });
+
+      if (updatePendingErr) {
+        return NextResponse.json({ error: "Falha ao preparar a redação para avaliação." }, { status: 500 });
+      }
     }
 
     activeEssayId = targetEssayId || null;
-    const { error: evaluatingErr } = await supabase
+
+    const { error: evaluatingErr } = await adminSupabase
       .from("essays")
       .update({ status: "evaluating", updated_at: new Date().toISOString() })
       .eq("id", targetEssayId)
@@ -133,7 +147,7 @@ export async function POST(req: NextRequest) {
       finalLineCount || 25
     );
 
-    const { data: updatedEssay, error: updateErr } = await supabase
+    const { data: updatedEssay, error: updateErr } = await adminSupabase
       .from("essays")
       .update({
         status: "evaluated",
@@ -155,11 +169,22 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("Erro no endpoint /api/essays/evaluate:", err);
 
-    if (supabase && activeEssayId) {
-      await supabase
-        .from("essays")
-        .update({ status: "error", updated_at: new Date().toISOString() })
-        .eq("id", activeEssayId);
+    if (activeEssayId) {
+      try {
+        const adminSupabase = createAdminClient();
+        let query = adminSupabase
+          .from("essays")
+          .update({ status: "error", updated_at: new Date().toISOString() })
+          .eq("id", activeEssayId);
+
+        if (authenticatedUserId) {
+          query = query.eq("user_id", authenticatedUserId);
+        }
+
+        await query;
+      } catch (recoveryErr) {
+        console.error("Erro ao registrar status de erro na redação:", recoveryErr);
+      }
     }
 
     return NextResponse.json({ error: "Não foi possível concluir a avaliação. A redação foi marcada para nova tentativa segura." }, { status: 502 });

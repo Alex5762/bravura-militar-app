@@ -97,7 +97,6 @@ export function EssayEditor({ theme, initialEssay }: EssayEditorProps) {
           target_exam: theme.target_exam,
           content,
           line_count: lineCount,
-          status: "draft",
         });
       }
     } catch (err) {
