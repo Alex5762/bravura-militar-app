@@ -296,7 +296,7 @@ export function ChatInterface({
                 <span className="text-sm font-bold text-white">Tutor IA Socrático</span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">
                   <Sparkles className="w-2.5 h-2.5" />
-                  Gemini Flash 2.0
+                  Tutor IA
                 </span>
               </div>
               <span className="text-[11px] text-gray-400">

@@ -1,8 +1,70 @@
 import { EssayScores, EssayFeedbackDetailed } from "@/types";
 import { MILITARY_ESSAY_EXAMINER_PROMPT } from "./ai-prompts";
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-const GEMINI_MODEL = "gemini-2.0-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
+
+export function getGeminiModel(): string {
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+}
+
+export function getGeminiApiKey(): string {
+  return process.env.GEMINI_API_KEY?.trim() || "";
+}
+
+export interface GeminiUsageMetadata {
+  promptTokenCount?: number;
+  candidatesTokenCount?: number;
+  thoughtsTokenCount?: number;
+  totalTokenCount?: number;
+}
+
+/**
+ * Função pura para resolver a contagem total de tokens consumidos pela chamada à IA.
+ * Hierarquia de autoridade:
+ * 1. totalTokenCount retornado pelo provedor (inclui prompt + response + thoughts).
+ * 2. Se totalTokenCount estiver ausente, soma os componentes parciais disponíveis (prompt, candidates, thoughts).
+ * 3. Se nenhum metadata for fornecido, aplica fallback de estimativa conservadora (claramente documentado).
+ */
+export function resolveUsageTokens(
+  usageMetadata?: GeminiUsageMetadata,
+  estimatedFallback = 0
+): number {
+  if (usageMetadata) {
+    if (
+      typeof usageMetadata.totalTokenCount === "number" &&
+      usageMetadata.totalTokenCount > 0
+    ) {
+      return usageMetadata.totalTokenCount;
+    }
+
+    const prompt =
+      typeof usageMetadata.promptTokenCount === "number"
+        ? usageMetadata.promptTokenCount
+        : 0;
+    const candidates =
+      typeof usageMetadata.candidatesTokenCount === "number"
+        ? usageMetadata.candidatesTokenCount
+        : 0;
+    const thoughts =
+      typeof usageMetadata.thoughtsTokenCount === "number"
+        ? usageMetadata.thoughtsTokenCount
+        : 0;
+
+    const sum = prompt + candidates + thoughts;
+    if (sum > 0) {
+      return sum;
+    }
+  }
+
+  return estimatedFallback > 0 ? estimatedFallback : 0;
+}
+
+export interface StreamGeminiChatOptions {
+  onComplete?: (result: {
+    fullText: string;
+    usageMetadata?: GeminiUsageMetadata;
+  }) => Promise<void> | void;
+}
 
 interface ChatMessageInput {
   role: "user" | "model";
@@ -13,9 +75,11 @@ interface ChatMessageInput {
 export async function streamGeminiChat(
   systemInstruction: string,
   history: { sender: "user" | "assistant"; content: string }[],
-  newMessage: string
+  newMessage: string,
+  options?: StreamGeminiChatOptions
 ): Promise<ReadableStream<Uint8Array>> {
-  if (!GEMINI_API_KEY) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
 
   const contents: ChatMessageInput[] = history.map((msg) => ({
     role: msg.sender === "user" ? "user" : "model",
@@ -23,7 +87,8 @@ export async function streamGeminiChat(
   }));
   contents.push({ role: "user", parts: [{ text: newMessage }] });
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse&key=${GEMINI_API_KEY}`;
+  const model = getGeminiModel();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -45,6 +110,8 @@ export async function streamGeminiChat(
   return new ReadableStream({
     async start(controller) {
       let buffer = "";
+      let fullText = "";
+      let latestUsageMetadata: GeminiUsageMetadata | undefined;
       let completed = false;
       try {
         while (true) {
@@ -59,10 +126,27 @@ export async function streamGeminiChat(
             if (!jsonStr) continue;
             const parsed = JSON.parse(jsonStr);
             const textChunk = parsed.candidates?.[0]?.content?.parts?.[0]?.text || "";
-            if (textChunk) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: textChunk })}\n\n`));
+            if (textChunk) {
+              fullText += textChunk;
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: textChunk })}\n\n`));
+            }
+            if (parsed.usageMetadata) {
+              latestUsageMetadata = {
+                promptTokenCount: parsed.usageMetadata.promptTokenCount,
+                candidatesTokenCount: parsed.usageMetadata.candidatesTokenCount,
+                thoughtsTokenCount: parsed.usageMetadata.thoughtsTokenCount,
+                totalTokenCount: parsed.usageMetadata.totalTokenCount,
+              };
+            }
           }
         }
         completed = true;
+        if (options?.onComplete) {
+          await options.onComplete({
+            fullText,
+            usageMetadata: latestUsageMetadata,
+          });
+        }
       } catch (error) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "AI_STREAM_ERROR" })}\n\n`));
       } finally {
@@ -108,10 +192,12 @@ export async function evaluateEssayWithGemini(
   essayContent: string,
   lineCount: number
 ): Promise<{ scores: EssayScores; finalScore: number; feedbackDetailed: EssayFeedbackDetailed }> {
-  if (!GEMINI_API_KEY) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
 
   const prompt = `TEMA DA REDAÇÃO: "${themeTitle}"\nCONCURSO ALVO: ${targetExam}\nNÚMERO DE LINHAS: ${lineCount} linhas\n\nTEXTO DA REDAÇÃO ENVIADA PELO ALUNO:\n"""\n${essayContent}\n"""\n\nAvalie este texto nas 5 competências definidas pelo sistema e devolva estritamente o JSON requisitado.`;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+  const model = getGeminiModel();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

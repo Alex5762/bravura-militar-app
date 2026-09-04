@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { streamGeminiChat } from "@/lib/gemini";
+import { resolveUsageTokens, streamGeminiChat } from "@/lib/gemini";
 import { getSocraticTutorSystemPrompt } from "@/lib/ai-prompts";
 import { checkTokenQuota } from "@/lib/rate-limiter";
 import { AIChatContext } from "@/types";
@@ -33,12 +33,30 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Verificação de Quota de Tokens
-    const { allowed, usedTokens, maxTokens } = await checkTokenQuota(
+    const { allowed, usedTokens, maxTokens, reason } = await checkTokenQuota(
       supabase,
       user.id
     );
 
     if (!allowed) {
+      if (reason === "no_active_subscription") {
+        return NextResponse.json(
+          { error: "Acesso não autorizado. É necessária uma assinatura ativa para utilizar o Tutor IA." },
+          { status: 403 }
+        );
+      }
+      if (reason === "unknown_plan") {
+        return NextResponse.json(
+          { error: "Plano de assinatura não reconhecido." },
+          { status: 403 }
+        );
+      }
+      if (reason === "plan_resolution_error") {
+        return NextResponse.json(
+          { error: "Falha ao verificar os limites do plano." },
+          { status: 503 }
+        );
+      }
       return NextResponse.json(
         {
           error: `Limite mensal de tokens de IA atingido (${usedTokens.toLocaleString("pt-BR")} / ${maxTokens.toLocaleString("pt-BR")}). Seu saldo será renovado no próximo ciclo do plano.`,
@@ -93,16 +111,7 @@ export async function POST(req: NextRequest) {
       conversationId = newConv.id;
     }
 
-    // 3. Salva a mensagem do usuário no banco
-    const userTokensEst = Math.ceil(message.length / 4);
-    await supabase.from("ai_messages").insert({
-      conversation_id: conversationId,
-      sender: "user",
-      content: message.trim(),
-      tokens_used: userTokensEst,
-    });
-
-    // 4. Busca histórico recente para contexto conversacional
+    // 3. Busca histórico prévio (somente mensagens anteriores a este turno)
     const { data: pastMessages } = await supabase
       .from("ai_messages")
       .select("sender, content")
@@ -115,11 +124,33 @@ export async function POST(req: NextRequest) {
       content: m.content as string,
     }));
 
+    // 4. Salva a mensagem do usuário no banco.
+    // REGRA DE CONTRATO (CORREÇÃO 02A): tokens_used = 0 na mensagem do usuário para evitar
+    // dupla contagem. A autoridade de consumo da interação é o custo total da chamada ao
+    // provedor (prompt + geração + raciocínio), registrado integralmente na mensagem do assistente.
+    await supabase.from("ai_messages").insert({
+      conversation_id: conversationId,
+      sender: "user",
+      content: message.trim(),
+      tokens_used: 0,
+    });
+
     // 5. Monta o system prompt socrático com o contexto atual
     const systemPrompt = getSocraticTutorSystemPrompt(context);
 
-    // 6. Inicia o stream SSE com o Gemini
-    const stream = await streamGeminiChat(systemPrompt, history, message);
+    // 6. Inicia o stream SSE com o Gemini e persiste a resposta do assistente ao concluir com sucesso
+    const stream = await streamGeminiChat(systemPrompt, history, message.trim(), {
+      onComplete: async ({ fullText, usageMetadata }) => {
+        // A autoridade de consumo da chamada é totalTokenCount do usageMetadata (ou soma de componentes/fallback)
+        const tokensUsed = resolveUsageTokens(usageMetadata);
+        await supabase.from("ai_messages").insert({
+          conversation_id: conversationId,
+          sender: "assistant",
+          content: fullText,
+          tokens_used: tokensUsed,
+        });
+      },
+    });
 
     return new Response(stream, {
       headers: {

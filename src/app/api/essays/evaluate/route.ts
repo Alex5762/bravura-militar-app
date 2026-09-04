@@ -60,9 +60,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Número de linhas inválido (${finalLineCount}). A redação deve ter entre 20 e 30 linhas.` }, { status: 400 });
     }
 
-    const { allowed, maxEssays } = await checkEssayQuota(supabase, user.id);
+    const { allowed, maxEssays, reason } = await checkEssayQuota(supabase, user.id);
     if (!allowed) {
-      return NextResponse.json({ error: `Você atingiu o limite de ${maxEssays} redações corrigidas neste mês.` }, { status: 429 });
+      if (reason === "no_active_subscription") {
+        return NextResponse.json(
+          { error: "Acesso não autorizado. É necessária uma assinatura ativa para enviar redações para correção." },
+          { status: 403 }
+        );
+      }
+      if (reason === "unknown_plan") {
+        return NextResponse.json(
+          { error: "Plano de assinatura não reconhecido." },
+          { status: 403 }
+        );
+      }
+      if (reason === "plan_resolution_error") {
+        return NextResponse.json(
+          { error: "Falha ao verificar os limites do plano." },
+          { status: 503 }
+        );
+      }
+      return NextResponse.json(
+        { error: `Você atingiu o limite de ${maxEssays} redações corrigidas neste mês.` },
+        { status: 429 }
+      );
     }
 
     if (!targetEssayId) {
