@@ -62,10 +62,20 @@ O Bloco 5 adicionou/usa principalmente:
 - `study_sessions`
 - `exam_sources`
 
+O histórico de migrations aplicadas no Supabase live inclui até o momento:
+- `001` a `013`: schema base, cursos, questões, redações, evidências de aprendizagem e Centro TAF;
+- `014_backfill_exam_sources`: backfill e vinculação de fontes de exame;
+- `015_harden_plan_courses_and_learning_rpcs` (P0-01): RLS em `plan_courses`, separação de preview em `lessons` e proteção de RPCs;
+- `016_harden_remaining_security_definer` (P0-02): `search_path = pg_catalog, public, pg_temp` e restrição de privilégios em triggers e funções `SECURITY DEFINER`;
+- `017_harden_exam_authority_and_user_stats` (P0-03A): autoridade server-side sobre sessões de prova, respostas e estatísticas;
+- `018_harden_essay_and_ai_authority` (P0-03B): autoridade server-side sobre avaliação de redações (`essays`) e mensagens/tokens de assistente (`ai_messages`), com `ai_conversations` mantida sem alterações.
+
+Todas as migrations acima já se encontram aplicadas no Supabase live e com histórico idêntico sincronizado localmente em `supabase/migrations/`.
+
 ### 🛡️ Bloco S — Segurança, Abuso e Hardening
 * **Status:** 🟡 Em execução (fase pré-piloto)
 * **Natureza:** Bloco transversal focado em governança de segurança, isolamento de dados (RLS), rate limiting, validação de entradas, segurança de IA e gates obrigatórios.
-* **Marco P0-01 (Supabase Hardening):** Concluído e validado (RLS habilitado em `plan_courses`, separação de free preview e proteção de RPCs com `auth.uid()`).
+* **Marcos P0 (Supabase Hardening & Autoridade Server-side):** P0-01, P0-02 e P0-03A validados (🟢); P0-03B implementado e validado localmente (🟡), com migration 018 ativa no live e homologação final aguardando deploy e smoke real em produção.
 * **Documentação Canônica:** [`docs/SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md`](./docs/SEGURANCA/BLOCO_S_SEGURANCA_ABUSO_HARDENING.md).
 
 ---

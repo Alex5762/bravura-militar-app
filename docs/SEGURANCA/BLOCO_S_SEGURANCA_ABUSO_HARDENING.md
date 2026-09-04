@@ -162,36 +162,29 @@ Para evitar falsas sensações de segurança, o Bravura Militar estabelece contr
 
 ### S2 — Autorização, RLS e Isolamento de Usuário
 * **Status:** 🟡 EM EXECUÇÃO
-* **Itens Concluídos (P0-01):**
+* **Itens Concluídos (P0-01, P0-03A):**
   * [x] 🟢 `public.plan_courses` com RLS habilitado (`ALTER TABLE public.plan_courses ENABLE ROW LEVEL SECURITY`);
   * [x] 🟢 Privilégios amplos de escrita e leitura de `anon` revogados em `plan_courses`;
   * [x] 🟢 Separação explícita entre policy de free preview (`lessons_free_preview`) e policy de aulas pagas (`lessons_by_active_plan`);
-  * [x] 🟢 Usuários autenticados mantêm leitura legítima de `plan_courses` para verificação de matrícula/plano.
+  * [x] 🟢 Usuários autenticados mantêm leitura legítima de `plan_courses` para verificação de matrícula/plano;
+  * [x] 🟢 Autoridade de provas e métricas: `exam_sessions`, `exam_answers` e `user_stats` protegidos contra adulteração de clientes via RLS (Migration 017 no Supabase live).
+* **Itens Implementados Localmente / Validados no Banco (P0-03B):**
+  * [ ] 🟡 Autoridade de redação e IA: escrita de notas/feedback em `essays` e mensagens de assistente/tokens em `ai_messages` restrita a `service_role` (Migration 018 no live + admin client local server-side); tabela `ai_conversations` auditada com RLS/ownership por `user_id` mantida sem alterações. Homologação final pendente de deploy e smoke test em produção.
 * **Itens Pendentes:**
-  * [ ] 🟡 Auditoria exaustiva das policies RLS em todas as tabelas sensíveis (`essays`, `exam_sessions`, `exam_answers`, `ai_conversations`, `ai_messages`, `user_stats`, `study_sessions`, `taf_results`);
+  * [ ] 🟡 Auditoria complementar das policies RLS restantes (`study_sessions`, `taf_results`);
   * [ ] ⬜ Bateria de testes automatizados cross-user (Usuário A tentando acessar/modificar dados do Usuário B).
 
 ---
 
 ### S3 — RPCs e Funções Privilegiadas (SECURITY DEFINER)
 * **Status:** 🟡 EM EXECUÇÃO
-* **Itens Concluídos (P0-01):**
+* **Itens Concluídos (P0-01, P0-02):**
   * [x] 🟢 `public.recalculate_skill_mastery` fechada contra execução pública (`REVOKE ... FROM PUBLIC, anon, authenticated`);
   * [x] 🟢 `public.record_flashcard_learning_evidence` valida estritamente `auth.uid() = p_user_id` e bloqueia spoofing cross-user com erro 42501;
-  * [x] 🟢 `public.record_question_learning_evidence` fechada para chamadas de clientes (`REVOKE ... FROM PUBLIC, anon, authenticated, service_role`).
-* **Itens Pendentes de Auditoria e Classificação (P0-02):**
-  * [ ] ⬜ `create_exam_session_rpc`
-  * [ ] ⬜ `finish_exam_session_rpc`
-  * [ ] ⬜ `get_active_exam_questions_rpc`
-  * [ ] ⬜ `get_completed_exam_review_rpc`
-  * [ ] ⬜ `submit_exam_answer_rpc`
-  * [ ] ⬜ `handle_ai_tokens_trigger`
-  * [ ] ⬜ `handle_essay_evaluated_trigger`
-  * [ ] ⬜ `handle_exam_answer_trigger`
-  * [ ] ⬜ `handle_new_user`
-  * [ ] ⬜ `handle_user_progress_update`
-  * [ ] ⬜ `record_exam_answer_learning_evidence`
-  *(Cada função será formalmente classificada como: `PUBLIC API LEGÍTIMA`, `INTERNAL ONLY` ou `VULNERÁVEL / REQUER CORREÇÃO`).*
+  * [x] 🟢 `public.record_question_learning_evidence` fechada para chamadas de clientes (`REVOKE ... FROM PUBLIC, anon, authenticated, service_role`);
+  * [x] 🟢 Hardening e classificação das funções e triggers `SECURITY DEFINER` restantes com `SET search_path = pg_catalog, public, pg_temp` e revogação de privilégios públicos (Migration 016 no Supabase live: `handle_exam_answer_trigger`, `handle_new_user`, `handle_user_progress_update`, e RPCs de prova mantidas com execução autorizada).
+* **Itens de Acompanhamento:**
+  * [ ] 🟡 Monitoramento de integridade e logs de execução das RPCs em produção.
 
 ---
 
@@ -346,7 +339,18 @@ Para que o **Bravura Militar** seja autorizado a iniciar a fase de testes com al
 
 ## 8. Histórico de Execuções e Auditorias do Bloco S
 
+O banco de dados live do Supabase já possui aplicadas e sincronizadas as seguintes migrations de segurança e integridade de dados:
+- `014_backfill_exam_sources`: backfill e vinculação de fontes de exame;
+- `015_harden_plan_courses_and_learning_rpcs` (P0-01): RLS de `plan_courses`, separação de policies de `lessons` e proteção de RPCs;
+- `016_harden_remaining_security_definer` (P0-02): `search_path = pg_catalog, public, pg_temp` e revogação de privilégios públicos em triggers e RPCs `SECURITY DEFINER`;
+- `017_harden_exam_authority_and_user_stats` (P0-03A): autoridade server-side sobre sessões de prova, respostas e estatísticas de usuário via RLS;
+- `018_harden_essay_and_ai_authority` (P0-03B): autoridade server-side sobre avaliação de redações (`essays`) e mensagens/tokens de IA (`ai_messages`); tabela `ai_conversations` auditada com RLS existente mantida sem alterações.
+
+Nenhuma dessas migrations está pendente de aplicação no Supabase live; todas já se encontram ativas e com histórico idêntico sincronizado no repositório.
+
 | ID | Data | Descrição do Marco | Status |
 | :--- | :--- | :--- | :--- |
-| **P0-01** | 03/09/2026 | Hardening da tabela `plan_courses` (RLS + grants restritos), separação de policies de `lessons` (free preview vs plano pago) e blindagem das RPCs `recalculate_skill_mastery`, `record_flashcard_learning_evidence` e `record_question_learning_evidence` (Migration 015). | 🟢 VALIDADO |
-| **P0-02** | *A Iniciar* | Auditoria e classificação dos 11 RPCs/triggers `SECURITY DEFINER` restantes no Supabase live. | ⬜ PENDENTE |
+| **P0-01** | 03/09/2026 | Hardening da tabela `plan_courses` (RLS + grants restritos), separação de policies de `lessons` (free preview vs plano pago) e blindagem das RPCs `recalculate_skill_mastery`, `record_flashcard_learning_evidence` e `record_question_learning_evidence` (Migration 015 no live). | 🟢 VALIDADO |
+| **P0-02** | 04/09/2026 | Auditoria, classificação e hardening com `search_path = pg_catalog, public, pg_temp` e grants restritos das funções e triggers `SECURITY DEFINER` restantes (Migration 016 no live). | 🟢 VALIDADO |
+| **P0-03A** | 04/09/2026 | Hardening de autoridade de prova e métricas (`exam_sessions`, `exam_answers`, `user_stats`) contra forjamento por clientes via RLS (Migration 017 no live). | 🟢 VALIDADO |
+| **P0-03B** | 04/09/2026 | Hardening de autoridade de redações (`essays`) e mensagens de IA (`ai_messages`) via migration 018 live e isolamento de writes privilegiados no server-side (`ai_conversations` auditada com RLS próprio preservada). Gates locais e 72/72 testes verdes; transição para 🟢 aguarda deploy e smoke real de redação/chat em produção. | 🟡 IMPLEMENTADO E VALIDADO LOCALMENTE |
