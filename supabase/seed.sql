@@ -1,8 +1,10 @@
 -- Seed de Planos Iniciais
+-- Os preços reais de cada plano são definidos somente no ambiente de produção.
+-- Aqui o valor 0 funciona como placeholder para o fluxo local de desenvolvimento.
 INSERT INTO public.plans (name, slug, price_cents, description) VALUES
-('Curso Preparatório ESA', 'esa-mensal', 4700, 'Preparação completa para a Escola de Sargentos das Armas.'),
-('Combo Forças Armadas', 'forcas-armadas-mensal', 6700, 'Acesso completo a ESA, EsPCEx e EEAr.'),
-('Acesso Total Multicarreiras', 'acesso-total-mensal', 8700, 'Acesso a todos os cursos militares, policiais e bombeiros.')
+('Curso Preparatório ESA', 'esa-mensal', 0, 'Preparação completa para a Escola de Sargentos das Armas.'),
+('Combo Forças Armadas', 'forcas-armadas-mensal', 0, 'Acesso completo a ESA, EsPCEx e EEAr.'),
+('Acesso Total Multicarreiras', 'acesso-total-mensal', 0, 'Acesso a todos os cursos militares, policiais e bombeiros.')
 ON CONFLICT (slug) DO NOTHING;
 
 -- Seed de Cursos Iniciais
