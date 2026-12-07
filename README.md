@@ -2,6 +2,8 @@
 
 > Plataforma SaaS de preparação inteligente para concursos militares e de segurança pública.
 
+> **Status do projeto: em desenvolvimento.** A plataforma está sendo construída por etapas, com funcionalidades em diferentes níveis de implementação e validação. A demo e os módulos já existentes não significam que o produto esteja finalizado.
+
 ## 🎯 Visão do produto
 
 O **Bravura Militar** combina preparação acadêmica, prática, acompanhamento de desempenho e inteligência artificial em uma única plataforma.
